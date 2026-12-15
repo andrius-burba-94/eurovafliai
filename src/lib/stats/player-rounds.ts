@@ -14,6 +14,7 @@
 import type PocketBase from "pocketbase";
 
 import { readBasketNewsPlayerRounds } from "@/lib/basketnews/repository";
+import { readInSlices } from "@/lib/pb/in-slices";
 
 import { seasonCode } from "./seasons";
 
@@ -81,16 +82,16 @@ export async function readLeaguePlayerRounds(
 ): Promise<PlayerRoundLine[]> {
   if (players && players.length === 0) return [];
   const code = seasonCode(season);
-  const filter = [
-    `season = "${code}"`,
-    ...(round === undefined ? [] : [`round = ${round}`]),
-    ...(players ? [`(${players.map((id) => `player = '${id}'`).join(" || ")})`] : []),
-  ].join(" && ");
-  const feed = await pb.collection("player_game_stats").getFullList<FeedRow>({
-    filter,
-    fields: basketNews ? "player,round,basketnews_raw_pts,pir,club_code" : "player,round,fantasy_pts,pir,club_code",
-    requestKey: null,
-  });
+  const scope = [`season = "${code}"`, ...(round === undefined ? [] : [`round = ${round}`])].join(" && ");
+  const readFeed = (filter: string) =>
+    pb.collection("player_game_stats").getFullList<FeedRow>({
+      filter,
+      fields: basketNews ? "player,round,basketnews_raw_pts,pir,club_code" : "player,round,fantasy_pts,pir,club_code",
+      requestKey: null,
+    });
+  const feed = players
+    ? await readInSlices(players, (slice) => readFeed(`${scope} && (${slice.map((id) => `player = '${id}'`).join(" || ")})`))
+    : await readFeed(scope);
   if (!basketNews) return feed.map((row) => ({ player: row.player, round: row.round, fantasy_pts: row.fantasy_pts, pir: row.pir, club_code: row.club_code }));
 
   const wanted = players ? new Set(players) : null;
