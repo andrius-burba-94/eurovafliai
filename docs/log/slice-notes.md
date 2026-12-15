@@ -2728,3 +2728,35 @@ sideways at 375px. `max-w-full` caps the box at the header's width (`max-width`
 clamps a flex item's size even when it cannot shrink), so the controls wrap
 inside it. This applies to every page header, including the lineup page, which
 uses the same picker.
+
+## Trades page past PocketBase's filter limit
+
+On 15 December the Trades page of the season's league fell to the error
+boundary. The web app's PM2 error log showed the read that failed: the
+`player_game_stats` read in `readLeaguePlayerRounds`, with one
+`player = '…'` term for each of the 118 players the league had moved. That
+filter came to 3,558 characters, and PocketBase answered 400 with its generic
+"Something went wrong" message. No deploy preceded it: every signing added
+a player to the filter until it crossed the line.
+
+The sync audit (#222) measured the limit and moved the worker's season-sized
+reads to fifty ids at a time, and taught the test double to refuse a long
+filter. The Trades page's reads were not in that sweep, and their tests named
+two or three players, so nothing reached the limit. `readInSlices` is the
+shared form of that rule now, and the tests that cover these reads name 300
+players. The slices run in parallel: the page waits for the slowest of three
+reads, not their sum.
+
+`readLeagueDeals` also reads the moved players' names, a shorter `id = '…'`
+term that would have failed at about 135 players, and `readMemberDeals` reads
+one team's the same way. Both go through `readInSlices`. A sweep of every
+id-list filter found two more that grow: `seasonsForLeague`, which names
+every player a league has ever held and runs after a recorded trade is
+written (past 130 drafted players, the trade would land and its standings
+recompute would throw), and the open position questions' rosters. Neither
+had failed yet, since PocketBase's log held no other 400 in the five days it
+kept. Reads keyed by one roster, one game or one write-up stay one filter.
+
+The test double sorted by one field and refused `-date,-created`, which is
+why neither deals read had a test. It sorts by several now, and still refuses
+a field a row does not carry.

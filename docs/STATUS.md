@@ -21,6 +21,26 @@ keeps the tables, the open debt, the next step and the current phase's
 > next merge and then quietly misleads. Live at
 > [eurovafliai.com](https://eurovafliai.com).
 
+## Trades page past PocketBase's filter limit, 16 December 2026
+
+**Fix.** On 15 December the Trades page showed "Something on this page
+broke" for the season's league. It read every moved player's points in one
+filter, and at 118 players that filter was 3,558 characters: PocketBase
+answers 400 past about 3,500. Nothing had been deployed: the league's history
+grew past the limit ([story](log/slice-notes.md#trades-page-past-pocketbases-filter-limit)).
+
+| Change | Where |
+|---|---|
+| A read keyed by a list that grows with a league or a season asks for fifty ids a request, in parallel | `readInSlices` (`lib/pb/in-slices.ts`) |
+| The Trades page's points and players reads, and a team page's own deals, go through it | `readLeaguePlayerRounds`, `readLeagueDeals`, `readMemberDeals` |
+| So do the two other reads that grow with a league: the seasons a recorded trade re-scores, and the open position questions' rosters | `seasonsForLeague` (`memberships/actions.ts`), `readPositionQuestions` |
+| The test double sorts by several fields, as PocketBase does, so those reads can be tested | `tests/unit/helpers/fake-pb.ts` |
+
+**Try it on localhost:** `npx vitest run src/lib/memberships/queries.test.ts
+src/lib/stats/player-rounds.test.ts`: a team with 150 moves (300 players) is
+named and scored whole. On a league with recorded moves, `/l/<league>/transactions`
+loads.
+
 ## Readable at phone width, 27 November 2026
 
 **Fix.** Three surfaces broke at 375–412px. The standings cut team names to
