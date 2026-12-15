@@ -2760,3 +2760,36 @@ kept. Reads keyed by one roster, one game or one write-up stay one filter.
 The test double sorted by one field and refused `-date,-created`, which is
 why neither deals read had a test. It sorts by several now, and still refuses
 a field a row does not carry.
+
+## Faster league pages: the matchday reads
+
+Asked to make pages load faster, we read PocketBase's own request log first
+(10–15 December, about 594,000 requests with their execution times) instead
+of guessing. Three findings shaped this slice.
+
+Pages are not where the database spends its time: the worker is, at 96%. But
+page visits wait on their reads one after another, and the box is nearly idle
+(load 0.13 on four cores), so a page is slow by the length of its chain of
+reads, not by contention. A typical visit spent about 190 ms in PocketBase,
+the slowest tenth about 730 ms.
+
+Almost every visit read the whole player pool, 388 rows at about 72 ms, the
+slowest read on any page. `readMatchdayData` needed it only to turn the
+round's live box scores (keyed by Euroleague person code) into player ids,
+and to name the best night. It now reads just the codes those box scores
+name, about 240 in a full round, fifty a request in parallel. A round with no
+box score reads no players at all. The best night can come from a recorded
+game the live feed never covered, so when its player is not among those,
+one more read names that player.
+
+The fixtures read chose the round and everything else waited for it. Only
+the round's scores and lineup weights need the round; the league's
+memberships and standings now start at once.
+
+Not done here, and why. Asking PocketBase for fewer `fields` does not reduce
+its work: it loads the whole row and trims the reply, which is why a
+two-field read of the stats imports costs 439 ms (each row carries a 30 KB
+plan). More indexes would not help either: the busy reads already have
+theirs, and the data is small. The worker's repeated full-season reads
+(last season's 7,130 lines every 15 minutes, this season's to list stored
+games) are the next candidates; they cost the box, not the page.
