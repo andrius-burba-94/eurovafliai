@@ -4,6 +4,7 @@ import type PocketBase from "pocketbase";
 
 import { readStoredFixtures, type FixtureRecord } from "@/lib/fixtures/store";
 import { readLineupWeights } from "@/lib/lineups/store";
+import { readInSlices } from "@/lib/pb/in-slices";
 import { createUserClient } from "@/lib/pb/server";
 import { readStandingsSnapshots } from "@/lib/stats/queries";
 import { bestNight, type RecapBestNight } from "@/lib/stats/recap";
@@ -45,16 +46,45 @@ function chooseRound(fixtures: readonly FixtureRecord[], requested: number | nul
   return fixtures.filter((game) => !game.played).sort((a, b) => a.round - b.round)[0]?.round ?? rounds.at(-1) ?? 1;
 }
 
+type NamedPlayer = { id: string; person_code: string; name: string };
+
+/**
+ * Only the players the round's box scores name, by person code: about 240 a
+ * full round, read fifty at a time, where the whole pool is the slowest read
+ * on the league pages that call this.
+ */
+async function readSnapshotPlayers(pb: Pick<PocketBase, "collection">, snapshots: readonly LiveSnapshot[]): Promise<NamedPlayer[]> {
+  const codes = [...new Set(snapshots.flatMap((game) => game.players.map((player) => personCodeOf(player.personCode))))].filter((code) =>
+    /^[A-Za-z0-9]+$/.test(code),
+  );
+  return readInSlices(codes, (slice) =>
+    pb.collection("players").getFullList<NamedPlayer>({
+      filter: slice.map((code) => `person_code = '${code}'`).join(" || "),
+      fields: "id,person_code,name",
+      requestKey: null,
+    }),
+  );
+}
+
+/** The best night can belong to a recorded game the live feed never covered, so its owner may not be among the box scores' players. */
+async function readNamedPlayer(pb: Pick<PocketBase, "collection">, playerId: string) {
+  const [player] = await pb.collection("players").getFullList<NamedPlayer>({
+    filter: `id = '${playerId.replace(/[^A-Za-z0-9]/g, "")}'`,
+    fields: "id,person_code,name",
+    requestKey: null,
+  });
+  return player ? { name: player.name, personCode: player.person_code?.trim() ?? "" } : undefined;
+}
+
 /** A recorded box score replaces the live line for the same player and game. */
 async function readRoundScores(pb: Pick<PocketBase, "collection">, season: string, round: number, basketNews = false): Promise<RoundScores> {
-  const [snapshots, finalRows, players] = await Promise.all([
-    readLiveSnapshots(pb, season, round),
+  const [{ snapshots, players }, finalRows] = await Promise.all([
+    readLiveSnapshots(pb, season, round).then(async (snapshots) => ({ snapshots, players: await readSnapshotPlayers(pb, snapshots) })),
     pb.collection("player_game_stats").getFullList<{ player: string; game_code: number; fantasy_pts: number; basketnews_raw_pts?: number }>({
       filter: `season = '${season}' && round = ${round}`,
       fields: "player,game_code,fantasy_pts,basketnews_raw_pts",
       requestKey: null,
     }),
-    pb.collection("players").getFullList<{ id: string; person_code: string; name: string }>({ fields: "id,person_code,name", requestKey: null }),
   ]);
   const byPerson = new Map(players.map((player) => [player.person_code?.trim(), player.id]));
   // BasketNews raw points are stored in hundredths; every other line is tenths.
@@ -87,19 +117,25 @@ export async function readMatchdayData(input: {
   basketNews?: boolean;
 }): Promise<MatchdayData> {
   const pb = createUserClient(input.token);
-  const allFixtures = await readStoredFixtures(pb, input.season);
-  const round = chooseRound(allFixtures, input.requestedRound);
-  const fixtures = allFixtures.filter((game) => game.round === round).sort((a, b) => (a.utc_date ?? "").localeCompare(b.utc_date ?? ""));
-  const [scores, memberships, standings, weights] = await Promise.all([
-    readRoundScores(pb, input.season, round, input.basketNews),
+  // Only the round's own reads wait for the fixtures that choose it.
+  const roundReads = readStoredFixtures(pb, input.season).then(async (allFixtures) => {
+    const round = chooseRound(allFixtures, input.requestedRound);
+    const [scores, weights] = await Promise.all([
+      readRoundScores(pb, input.season, round, input.basketNews),
+      readLineupWeights(pb, input.leagueId, input.season, [round], input.memberIds),
+    ]);
+    return { allFixtures, round, scores, weights };
+  });
+  const [{ allFixtures, round, scores, weights }, memberships, standings] = await Promise.all([
+    roundReads,
     pb.collection("roster_memberships").getFullList<{ member: string; player: string; from_round?: number | null; to_round?: number | null; to_date?: string | null }>({
       filter: `league = '${input.leagueId}'`,
       fields: "member,player,from_round,to_round,to_date",
       requestKey: null,
     }),
     readStandingsSnapshots(input.leagueId, input.season),
-    readLineupWeights(pb, input.leagueId, input.season, [round], input.memberIds),
   ]);
+  const fixtures = allFixtures.filter((game) => game.round === round).sort((a, b) => (a.utc_date ?? "").localeCompare(b.utc_date ?? ""));
   const { snapshots, finalLines, liveLines, scoresByPlayer, statsByPlayer } = scores;
   const previous = standings.filter((snapshot) => snapshot.round < round).at(-1);
   const baseTotals = Object.fromEntries((previous?.table ?? []).map((row) => [row.memberId, row.totalHundredths]));
@@ -115,7 +151,7 @@ export async function readMatchdayData(input: {
     round,
     weights,
   );
-  const who = night ? scores.players.get(night.playerId) : undefined;
+  const who = night && night.fantasyTenths > 0 ? scores.players.get(night.playerId) ?? (await readNamedPlayer(pb, night.playerId)) : undefined;
   return {
     season: input.season,
     fetchedAt: new Date().toISOString(),
