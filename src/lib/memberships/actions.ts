@@ -13,6 +13,7 @@ import type { Position } from "@eurovafliai/core/engine";
 import { isManager } from "@/lib/leagues/lobby";
 import { parseLeagueSettings } from "@/lib/leagues/settings";
 import type { LeagueRecord, MemberRecord } from "@/lib/leagues/types";
+import { readInSlices } from "@/lib/pb/in-slices";
 import { getSuperuserClient } from "@/lib/pb/superuser";
 import { isPastSeason } from "@/lib/stats/seasons";
 import { recomputeStandings } from "@/lib/stats/standings-store";
@@ -82,13 +83,13 @@ async function seasonsForLeague(
   const seasons = new Set<string>([current]);
   const ids = [...new Set(memberships.map((row) => row.player))];
   if (ids.length === 0) return [...seasons];
-  const lines = await pb.collection("player_game_stats").getFullList<{
-    season: string;
-  }>({
-    filter: `(${ids.map((id) => `player = '${id}'`).join(" || ")}) && season != "${current.replace(/[^A-Za-z0-9]/g, "")}"`,
-    fields: "season",
-    requestKey: null,
-  });
+  const lines = await readInSlices(ids, (slice) =>
+    pb.collection("player_game_stats").getFullList<{ season: string }>({
+      filter: `(${slice.map((id) => `player = '${id}'`).join(" || ")}) && season != "${current.replace(/[^A-Za-z0-9]/g, "")}"`,
+      fields: "season",
+      requestKey: null,
+    }),
+  );
   for (const line of lines) {
     if (!isPastSeason(line.season, current)) seasons.add(line.season);
   }

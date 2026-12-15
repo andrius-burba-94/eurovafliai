@@ -2,6 +2,7 @@ import "server-only";
 
 import { getSession } from "@/lib/auth/session";
 import type { Position } from "@eurovafliai/core/engine";
+import { readInSlices } from "@/lib/pb/in-slices";
 import { createUserClient } from "@/lib/pb/server";
 import { getSuperuserClient } from "@/lib/pb/superuser";
 import { displayName } from "@/lib/players/name";
@@ -53,11 +54,13 @@ export async function readPositionQuestions(): Promise<PositionQuestionView[]> {
   const rosterIds = [...new Set(rows.flatMap((row) => (row.roster ?? []).map((seat) => seat.player)))];
   const names = new Map<string, string>();
   if (rosterIds.length > 0) {
-    const players = await pb.collection("players").getFullList<{ id: string; name: string }>({
-      filter: rosterIds.map((id) => `id = '${id}'`).join(" || "),
-      fields: "id,name",
-      requestKey: null,
-    });
+    const players = await readInSlices(rosterIds, (slice) =>
+      pb.collection("players").getFullList<{ id: string; name: string }>({
+        filter: slice.map((id) => `id = '${id}'`).join(" || "),
+        fields: "id,name",
+        requestKey: null,
+      }),
+    );
     for (const player of players) names.set(player.id, displayName(player.name));
   }
 

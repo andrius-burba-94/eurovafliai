@@ -21,6 +21,48 @@ keeps the tables, the open debt, the next step and the current phase's
 > next merge and then quietly misleads. Live at
 > [eurovafliai.com](https://eurovafliai.com).
 
+## Faster league pages: the matchday reads, 16 December 2026
+
+**Speed.** PocketBase's request log for 10–15 December put a typical page
+visit at about 190 ms of database time, and the slowest single read on a page
+was the whole player pool (388 players, about 72 ms) that League Home,
+Matchday, a team page and Live read through `readMatchdayData` only to name
+the round's box-score lines ([story](log/slice-notes.md#faster-league-pages-the-matchday-reads)).
+
+| Change | Where |
+|---|---|
+| The round's players are read by the person codes its box scores name, fifty a read in parallel, not the whole pool | `readSnapshotPlayers` (`lib/live/queries.ts`) |
+| The league's memberships and standings no longer wait for the season's fixtures; only the round's own reads do | `readMatchdayData` |
+| A best night from a recorded game no live box score covered is still named, from one read of that player | `readNamedPlayer` |
+
+**Not measured end to end yet.** Nginx logs no request time, so the gain is
+PocketBase-side. After the deploy, the same request-log summary over a few
+days says what a visit costs now.
+
+**Try it on localhost:** `npx vitest run src/lib/live/queries.test.ts`. With
+`npm run dev`, League Home and `/l/<league>/matchday` show the same ranks, scores
+and best night as before.
+
+## Trades page past PocketBase's filter limit, 16 December 2026
+
+**Fix.** On 15 December the Trades page showed "Something on this page
+broke" for the season's league. It read every moved player's points in one
+filter, and at 118 players that filter was 3,558 characters: PocketBase
+answers 400 past about 3,500. Nothing had been deployed: the league's history
+grew past the limit ([story](log/slice-notes.md#trades-page-past-pocketbases-filter-limit)).
+
+| Change | Where |
+|---|---|
+| A read keyed by a list that grows with a league or a season asks for fifty ids a request, in parallel | `readInSlices` (`lib/pb/in-slices.ts`) |
+| The Trades page's points and players reads, and a team page's own deals, go through it | `readLeaguePlayerRounds`, `readLeagueDeals`, `readMemberDeals` |
+| So do the two other reads that grow with a league: the seasons a recorded trade re-scores, and the open position questions' rosters | `seasonsForLeague` (`memberships/actions.ts`), `readPositionQuestions` |
+| The test double sorts by several fields, as PocketBase does, so those reads can be tested | `tests/unit/helpers/fake-pb.ts` |
+
+**Try it on localhost:** `npx vitest run src/lib/memberships/queries.test.ts
+src/lib/stats/player-rounds.test.ts`: a team with 150 moves (300 players) is
+named and scored whole. On a league with recorded moves, `/l/<league>/transactions`
+loads.
+
 ## Readable at phone width, 27 November 2026
 
 **Fix.** Three surfaces broke at 375–412px. The standings cut team names to

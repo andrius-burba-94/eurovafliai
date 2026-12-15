@@ -422,26 +422,31 @@ function onlySupported(options: object | undefined, supported: string[]): void {
 
 function sorted(records: FakeRecord[], sort?: string): FakeRecord[] {
   if (!sort) return records;
-  if (sort.includes(",")) {
-    throw new Error(`fake-pb sorts by one field, not "${sort}"`);
-  }
-  const descending = sort.startsWith("-");
-  const field = descending ? sort.slice(1) : sort;
+  const keys = sort.split(",").map((key) => {
+    const descending = key.startsWith("-");
+    return { field: descending ? key.slice(1) : key, descending };
+  });
   // A field the rows do not carry compares `undefined` against `undefined` for
   // every pair, which scrambles the order instead of failing. `readPicks`
   // depends on `sort: "overall_no"` being honoured for `findUnadvancedPick` and
   // `whoIsOnClock` to be right, so a typo here has to be loud.
-  const missing = records.find((record) => record[field] === undefined);
-  if (missing) {
-    throw new Error(
-      `fake-pb cannot sort by "${field}": record ${missing.id} does not have it`,
-    );
+  for (const { field } of keys) {
+    const missing = records.find((record) => record[field] === undefined);
+    if (missing) {
+      throw new Error(
+        `fake-pb cannot sort by "${field}": record ${missing.id} does not have it`,
+      );
+    }
   }
   return [...records].sort((a, b) => {
-    const left = a[field] as string | number;
-    const right = b[field] as string | number;
-    const order = left === right ? 0 : left < right ? -1 : 1;
-    return descending ? -order : order;
+    for (const { field, descending } of keys) {
+      const left = a[field] as string | number;
+      const right = b[field] as string | number;
+      if (left === right) continue;
+      const order = left < right ? -1 : 1;
+      return descending ? -order : order;
+    }
+    return 0;
   });
 }
 

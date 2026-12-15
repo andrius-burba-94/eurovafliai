@@ -14,6 +14,7 @@ import type { Position } from "@eurovafliai/core/engine";
 import { leaguePosition, type LeagueSource } from "@eurovafliai/core/positions";
 import { readNextFixtures } from "@/lib/fixtures/queries";
 import type { PlayerFixture } from "@/lib/fixtures/types";
+import { readInSlices } from "@/lib/pb/in-slices";
 import { createUserClient } from "@/lib/pb/server";
 import { impactForMember, type ImpactTransaction } from "@/lib/stats/impact";
 import { readLeaguePlayerRounds } from "@/lib/stats/player-rounds";
@@ -248,14 +249,13 @@ export async function readMemberDeals(
 
   const names = new Map<string, string>();
   if (playerIds.length > 0) {
-    const people = await pb.collection("players").getFullList<{
-      id: string;
-      name: string;
-    }>({
-      filter: playerIds.map((id) => `id = '${id}'`).join(" || "),
-      fields: "id,name",
-      requestKey: null,
-    });
+    const people = await readInSlices(playerIds, (slice) =>
+      pb.collection("players").getFullList<{ id: string; name: string }>({
+        filter: slice.map((id) => `id = '${id}'`).join(" || "),
+        fields: "id,name",
+        requestKey: null,
+      }),
+    );
     for (const person of people) names.set(person.id, displayName(person.name));
   }
 
@@ -553,17 +553,18 @@ export async function readLeagueDeals(leagueId: string, season: string, source: 
   const memberIds = [
     ...new Set(transactions.flatMap((tx) => [...Object.keys(tx.playersIn), ...Object.keys(tx.playersOut)])),
   ];
-  const idFilter = playerIds.map((id) => `id = '${id}'`).join(" || ");
   const [lines, people] =
     playerIds.length === 0
       ? [[], []]
       : await Promise.all([
           readLeaguePlayerRounds(pb, { leagueId, season, basketNews, players: playerIds }),
-          pb.collection("players").getFullList<{ id: string; name: string; person_code?: string; position: Position; basketnews_position?: Position; fantasy_position?: Position; club_code?: string }>({
-            filter: idFilter,
-            fields: "id,name,person_code,position,basketnews_position,fantasy_position,club_code",
-            requestKey: null,
-          }),
+          readInSlices(playerIds, (slice) =>
+            pb.collection("players").getFullList<{ id: string; name: string; person_code?: string; position: Position; basketnews_position?: Position; fantasy_position?: Position; club_code?: string }>({
+              filter: slice.map((id) => `id = '${id}'`).join(" || "),
+              fields: "id,name,person_code,position,basketnews_position,fantasy_position,club_code",
+              requestKey: null,
+            }),
+          ),
         ]);
 
   const impactLines = lines.map((line) => ({ playerId: line.player, round: line.round, fantasyTenths: line.fantasy_pts, pir: line.pir }));

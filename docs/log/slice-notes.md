@@ -2728,3 +2728,68 @@ sideways at 375px. `max-w-full` caps the box at the header's width (`max-width`
 clamps a flex item's size even when it cannot shrink), so the controls wrap
 inside it. This applies to every page header, including the lineup page, which
 uses the same picker.
+
+## Trades page past PocketBase's filter limit
+
+On 15 December the Trades page of the season's league fell to the error
+boundary. The web app's PM2 error log showed the read that failed: the
+`player_game_stats` read in `readLeaguePlayerRounds`, with one
+`player = '…'` term for each of the 118 players the league had moved. That
+filter came to 3,558 characters, and PocketBase answered 400 with its generic
+"Something went wrong" message. No deploy preceded it: every signing added
+a player to the filter until it crossed the line.
+
+The sync audit (#222) measured the limit and moved the worker's season-sized
+reads to fifty ids at a time, and taught the test double to refuse a long
+filter. The Trades page's reads were not in that sweep, and their tests named
+two or three players, so nothing reached the limit. `readInSlices` is the
+shared form of that rule now, and the tests that cover these reads name 300
+players. The slices run in parallel: the page waits for the slowest of three
+reads, not their sum.
+
+`readLeagueDeals` also reads the moved players' names, a shorter `id = '…'`
+term that would have failed at about 135 players, and `readMemberDeals` reads
+one team's the same way. Both go through `readInSlices`. A sweep of every
+id-list filter found two more that grow: `seasonsForLeague`, which names
+every player a league has ever held and runs after a recorded trade is
+written (past 130 drafted players, the trade would land and its standings
+recompute would throw), and the open position questions' rosters. Neither
+had failed yet, since PocketBase's log held no other 400 in the five days it
+kept. Reads keyed by one roster, one game or one write-up stay one filter.
+
+The test double sorted by one field and refused `-date,-created`, which is
+why neither deals read had a test. It sorts by several now, and still refuses
+a field a row does not carry.
+
+## Faster league pages: the matchday reads
+
+Asked to make pages load faster, we read PocketBase's own request log first
+(10–15 December, about 594,000 requests with their execution times) instead
+of guessing. Three findings shaped this slice.
+
+Pages are not where the database spends its time: the worker is, at 96%. But
+page visits wait on their reads one after another, and the box is nearly idle
+(load 0.13 on four cores), so a page is slow by the length of its chain of
+reads, not by contention. A typical visit spent about 190 ms in PocketBase,
+the slowest tenth about 730 ms.
+
+Almost every visit read the whole player pool, 388 rows at about 72 ms, the
+slowest read on any page. `readMatchdayData` needed it only to turn the
+round's live box scores (keyed by Euroleague person code) into player ids,
+and to name the best night. It now reads just the codes those box scores
+name, about 240 in a full round, fifty a request in parallel. A round with no
+box score reads no players at all. The best night can come from a recorded
+game the live feed never covered, so when its player is not among those,
+one more read names that player.
+
+The fixtures read chose the round and everything else waited for it. Only
+the round's scores and lineup weights need the round; the league's
+memberships and standings now start at once.
+
+Not done here, and why. Asking PocketBase for fewer `fields` does not reduce
+its work: it loads the whole row and trims the reply, which is why a
+two-field read of the stats imports costs 439 ms (each row carries a 30 KB
+plan). More indexes would not help either: the busy reads already have
+theirs, and the data is small. The worker's repeated full-season reads
+(last season's 7,130 lines every 15 minutes, this season's to list stored
+games) are the next candidates; they cost the box, not the page.
