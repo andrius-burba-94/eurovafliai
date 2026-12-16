@@ -18,6 +18,7 @@ function ago(seconds: number): string {
  */
 export function GameFeed({
   authToken,
+  renderedAt,
   season,
   gameCode,
   checkedAt,
@@ -25,6 +26,7 @@ export function GameFeed({
   testId = "game-feed-status",
 }: {
   authToken: string;
+  renderedAt: string;
   season: string;
   gameCode: number;
   checkedAt: string | null;
@@ -45,6 +47,7 @@ export function GameFeed({
   const filter = `season = '${season}' && game_code = ${gameCode}`;
   const { connected, live } = useLiveRefresh({
     authToken,
+    renderedAt,
     topics: [
       { collection: "live_game_snapshots", topic: "*", filter },
       { collection: "fixtures", topic: "*", filter },

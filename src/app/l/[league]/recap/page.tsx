@@ -8,6 +8,7 @@ import {
   SeasonControl,
 } from "@/components/season-control";
 import { getSession } from "@/lib/auth/session";
+import { requestStartedAt } from "@/lib/request-time";
 import { serverConfig } from "@/lib/config/server";
 import { getLeagueWithMembers } from "@/lib/leagues/queries";
 import { navLeagueFrom } from "@/lib/nav/league";
@@ -35,6 +36,7 @@ export default async function RecapPage({
   params,
   searchParams,
 }: PageProps<"/l/[league]/recap">) {
+  const renderedAt = requestStartedAt();
   const session = await getSession();
   if (!session) redirect("/login?error=unauthorized");
 
@@ -201,6 +203,7 @@ export default async function RecapPage({
                         canRewrite={data.isCommissioner && season === currentSeason}
                         settingsHref={`${base}/settings`}
                         authToken={session.token}
+                        renderedAt={renderedAt}
                         briefs={briefCount ? { ...briefCount, total: page.recap.rows.length } : null}
                       />
                     ) : null
