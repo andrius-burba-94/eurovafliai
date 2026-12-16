@@ -2793,3 +2793,35 @@ plan). More indexes would not help either: the busy reads already have
 theirs, and the data is small. The worker's repeated full-season reads
 (last season's 7,130 lines every 15 minutes, this season's to list stored
 games) are the next candidates; they cost the box, not the page.
+
+## Faster Stats and My Team
+
+After the matchday reads shipped, the maintainer found League Home no
+quicker, and My Team and Stats slow. PocketBase's request log records each
+request's end time and duration, so a visit's timeline can be rebuilt: when
+each read started and finished. (The first measurement summed every read's
+time per visit, which counts reads running side by side as if they queued,
+and so could not see a gain from running them in parallel.)
+
+Two traced visits, one to Stats and one to My Team, showed the same shape.
+Every read but one was done by about 0.3 s; the season's box scores came in
+four pages of a thousand, each asked for only after the one before
+returned, and finished at 0.7 s. That is the SDK's `getFullList`.
+`readAllPages` asks for a count (one cheap read), then every page at once,
+sorted by id so the pages cut one ordering. The season keeps growing: by
+the final round it will be about nine pages, which this keeps at the cost
+of the slowest one.
+
+My Team waited for the whole league Stats calculation before reading the
+round progress, then waited again for the live round. The progress only
+needs which rounds have a standings snapshot. Passing every snapshot round,
+rather than Stats' finished ones, gives the same answer: `roundProgress`
+calls a round complete only when none of its games is unplayed, which is the
+same test `completedOnly` applied. So the live round now reads beside the
+rest. Inside `readLeagueStats`, the picks waited for every read in the first
+batch when they need only the draft's id; they and the progress now chain
+off their own inputs.
+
+The League Home visits traced the same way rendered twice, about 0.7 s apart: every
+live surface calls `router.refresh()` when its realtime connection comes up,
+including the first time. That is the next slice.
