@@ -2826,6 +2826,37 @@ The League Home visits traced the same way rendered twice, about 0.7 s apart: ev
 live surface calls `router.refresh()` when its realtime connection comes up,
 including the first time. That is the next slice.
 
+## Live pages render once per visit
+
+PocketBase's log showed a Matchday visit reading everything twice, 0.7 s
+apart. Nginx's access log, which records each request the browser made,
+named the second: a full `matchday?_rsc=` payload right after the realtime
+connect. That is `useLiveRefresh` catching up. Realtime does not replay, so
+#220 made every connect, the first included, refresh the page, and wrote
+down the cost: "one `router.refresh()` per page load on the refreshing
+surfaces, which is the price of not missing a pick". Each refresh also
+re-mounted the page's links, which set off their prefetches again: about
+thirty small requests a render.
+
+The miss #220 guards against is a write between the server's reads and the
+subscription coming up. That window can be asked about directly: every
+collection a refreshing surface listens to stamps `updated` on each write.
+So the first connect after a render asks, per topic, for one row matching
+the topic's own filter and written since the render began, less three
+seconds, and refreshes only if there is one or the question fails. The
+margin covers a write stamped just before the render that its reads did not
+yet see; inside it the cost is the old refresh, never a miss. Next and
+PocketBase share one clock on one box.
+
+A deletion stamps nothing. The draft room's rollback deletes picks, and it
+also writes the draft, which the room listens to, but the draft room is
+where a miss costs most and visits are fewest, so it keeps refreshing on
+every connect, as does the commissioner's fantasy sync status. Reconnects
+refresh everywhere: what a sleeping phone missed has no render time to ask
+from. `connectCatchUp` holds that rule and is tested without React;
+`requestStartedAt` is React's per-request cache, so the first call fixes
+the time and the page makes it before its reads.
+
 ## Fewer prefetches on league pages
 
 The Nginx log of one Matchday visit on 15 December held about sixty

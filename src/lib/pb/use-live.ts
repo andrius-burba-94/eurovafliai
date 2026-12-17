@@ -10,6 +10,7 @@ import {
   onAuthenticationLost,
   onConnectionLost,
 } from "./browser";
+import { changedSince, connectCatchUp } from "./catch-up";
 import { refresher, type Refresher } from "./refresher";
 
 /**
@@ -123,16 +124,30 @@ export type LiveTopic = {
 
 /**
  * A server-rendered surface kept current: any event on `topics` re-renders
- * the route, and so does every (re)connect. The surface holds no state of its
- * own, so the server stays the only authority on what it shows.
+ * the route, and so does every reconnect. The first connect after a render
+ * re-renders only if a topic was written since `renderedAt`. The surface holds
+ * no state of its own, so the server stays the only authority on what it shows.
  */
-export function useLiveRefresh({ authToken, topics }: { authToken: string; topics: readonly LiveTopic[] }): LiveSubscription {
+export function useLiveRefresh({
+  authToken,
+  topics,
+  renderedAt,
+}: {
+  authToken: string;
+  topics: readonly LiveTopic[];
+  /** When the server began rendering this page (`requestStartedAt`). Without it every connect refreshes. */
+  renderedAt?: string;
+}): LiveSubscription {
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
   const gate = useRefresher(useCallback(() => startRefresh(() => router.refresh()), [router]));
   useEffect(() => {
     if (!refreshing) gate.settled();
   }, [refreshing, gate]);
+  const catchUp = useMemo(() => connectCatchUp(gate.request), [gate]);
+  useEffect(() => {
+    catchUp.rendered(renderedAt);
+  }, [catchUp, renderedAt]);
 
   // Keyed on content, so a caller can pass a fresh array every render.
   const key = JSON.stringify(topics);
@@ -142,5 +157,9 @@ export function useLiveRefresh({ authToken, topics }: { authToken: string; topic
         pb.collection(collection).subscribe(topic, gate.request, filter ? { filter } : undefined))),
     [key, gate],
   );
-  return useLiveSubscription({ authToken, subscribe, onConnect: gate.request });
+  const onConnect = useCallback(
+    (pb: PocketBase) => catchUp.connected((since) => changedSince(pb, JSON.parse(key) as LiveTopic[], since)),
+    [catchUp, key],
+  );
+  return useLiveSubscription({ authToken, subscribe, onConnect });
 }

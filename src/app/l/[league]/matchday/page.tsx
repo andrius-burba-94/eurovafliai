@@ -18,6 +18,7 @@ import { LiveFeed } from "@/components/live-feed";
 import { ClubCrest, PlayerPortrait } from "@/components/official-media";
 import { TeamPicker } from "@/components/team-picker";
 import { getSession } from "@/lib/auth/session";
+import { requestStartedAt } from "@/lib/request-time";
 import { serverConfig } from "@/lib/config/server";
 import { getLeagueWithMembers } from "@/lib/leagues/queries";
 import { ROLE_MULTIPLIERS, ROLE_WORDS } from "@/lib/lineups/lineup";
@@ -52,6 +53,7 @@ function requestedRound(value: string | string[] | undefined): number | null {
  * lineup page there is no permission to check beyond being in the league.
  */
 export default async function MatchdayPage({ params, searchParams }: PageProps<"/l/[league]/matchday">) {
+  const renderedAt = requestStartedAt();
   const session = await getSession();
   if (!session) redirect("/login?error=unauthorized");
   const { league: leagueRef } = await params;
@@ -177,6 +179,7 @@ export default async function MatchdayPage({ params, searchParams }: PageProps<"
             )}
             <LiveFeed
               authToken={session.token}
+              renderedAt={renderedAt}
               season={season}
               round={matchday.round}
               checkedAt={checkedAt}

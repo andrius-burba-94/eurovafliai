@@ -9,9 +9,10 @@ import { feedStatus } from "@/lib/live/status";
  * The provisional feed's status line, and the reason a live page keeps up: a
  * new snapshot for the round refreshes the server render it sits in.
  */
-export function LiveFeed({ authToken, season, round, checkedAt, final, hasGameWindow, gameTimes, hasPlayedGames, hasFullTime, testId = "matchday-feed-status" }: {
+export function LiveFeed({ authToken, renderedAt, season, round, checkedAt, final, hasGameWindow, gameTimes, hasPlayedGames, hasFullTime, testId = "matchday-feed-status" }: {
   testId?: string;
   authToken: string;
+  renderedAt: string;
   season: string;
   round: number;
   checkedAt: readonly string[];
@@ -28,6 +29,7 @@ export function LiveFeed({ authToken, season, round, checkedAt, final, hasGameWi
   }, []);
   const { connected, live } = useLiveRefresh({
     authToken,
+    renderedAt,
     topics: [{ collection: "live_game_snapshots", topic: "*", filter: `season = '${season}' && round = ${round}` }],
   });
   const status = feedStatus({ final, connected, checkedAt, now, hasGameWindow, gameTimes, hasPlayedGames, hasFullTime });
