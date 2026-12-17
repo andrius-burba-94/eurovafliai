@@ -57,6 +57,7 @@ import { fetchPlayerPool } from "@/lib/fantasy/client";
 import { syncDueLeagues, syncDueLineups } from "@/lib/fantasy/store";
 import { readDuePositions, type PositionsReport } from "@/lib/source-positions/store";
 import { refreshOutlooks } from "@/lib/advisor/store";
+import { refreshAllLeagueStats } from "@/lib/stats/league-stats-store";
 
 import { ingestNews, summariseNews } from "@/lib/news/ingest";
 import {
@@ -170,6 +171,9 @@ const POSITIONS_FIRST_AFTER_MS = 180_000;
 /** 7.2 E: outlooks, two minutes after the first stats pass and every quarter-hour after. */
 const SCOUT_EVERY_MS = 15 * 60_000;
 const SCOUT_FIRST_AFTER_MS = 120_000;
+/** League Stats, stored: a minute is how stale a page can find it before computing live. Unchanged inputs cost eight small reads a league. */
+const LEAGUE_STATS_EVERY_MS = 60_000;
+const LEAGUE_STATS_FIRST_AFTER_MS = 90_000;
 /**
  * How often the roster scheduler asks whether a pass is due. The question is
  * a few local reads; the pass itself is 21 feed requests, and `rosterSyncDue`
@@ -670,6 +674,16 @@ function main(): void {
       if (report.written + report.removed > 0) {
         log(`outlooks · ${report.rulesets.join(", ")} · ${report.written} written, ${report.removed} removed, ${report.unchanged} unchanged`);
       }
+    },
+  });
+
+  passes.schedule({
+    name: "league stats pass",
+    firstAfterMs: LEAGUE_STATS_FIRST_AFTER_MS,
+    everyMs: LEAGUE_STATS_EVERY_MS,
+    run: async () => {
+      const report = await refreshAllLeagueStats(pb, { season, now: new Date() });
+      if (report.written > 0) log(`league stats · ${report.written} written, ${report.current} current`);
     },
   });
 

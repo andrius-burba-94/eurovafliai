@@ -18,7 +18,8 @@ import { last5SeriesOf } from "./project";
 import { groupTransactionHistory, type HistoryRow } from "@/lib/memberships/history";
 import { recapForRound, type Recap, type RecapGroup } from "./recap";
 import { seasonCode } from "./seasons";
-import { type RoundSnapshot, snapshotRowsFrom } from "./standings";
+import { readSnapshotsWith } from "./league-stats-store";
+import type { RoundSnapshot } from "./standings";
 
 /**
  * Reads the standings cache and a player's game log with the viewer's token,
@@ -35,26 +36,7 @@ export async function readStandingsSnapshots(
 ): Promise<RoundSnapshot[]> {
   const session = await getSession();
   if (!session) return [];
-
-  const code = seasonCode(season);
-  const pb = createUserClient(session.token);
-  const records = await pb
-    .collection("standings_snapshots")
-    .getFullList<{
-      round: number;
-      phase: string;
-      table: unknown;
-    }>({
-      filter: `league = '${leagueId}' && season = "${code}"`,
-      sort: "round",
-      requestKey: null,
-    });
-
-  return records.map((record) => ({
-    round: record.round,
-    phase: asPhase(record.phase),
-    table: snapshotRowsFrom(record.table),
-  }));
+  return readSnapshotsWith(createUserClient(session.token), leagueId, season);
 }
 
 function asIdMap(raw: unknown): Record<string, string[]> {
