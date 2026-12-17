@@ -38,8 +38,25 @@ export async function readLeagueStats(leagueId: string, season: string, source: 
   const pb = createUserClient(session.token);
   const code = seasonCode(season);
 
-  const [snapshots, windows, lines, drafts, pool, recorded] = await Promise.all([
-    readStandingsSnapshots(leagueId, season),
+  // The picks wait only for the draft's id, and the round progress only for the snapshots.
+  const snapshotsAndProgress = readStandingsSnapshots(leagueId, season).then(async (snapshots) => ({
+    snapshots,
+    progress: await readRoundProgress(season, session.token, snapshots.map((snapshot) => snapshot.round)),
+  }));
+  const picksRead = pb
+    .collection("drafts")
+    .getFullList<{ id: string }>({ filter: `league = '${leagueId}'`, sort: "-created", fields: "id", requestKey: null })
+    .then((drafts) =>
+      drafts[0]
+        ? pb.collection("picks").getFullList<{ overall_no: number; round: number; member: string; player: string }>({
+            filter: `draft = '${drafts[0].id}'`,
+            fields: "overall_no,round,member,player",
+            requestKey: null,
+          })
+        : [],
+    );
+  const [{ snapshots, progress }, windows, lines, picks, pool, recorded] = await Promise.all([
+    snapshotsAndProgress,
     pb.collection("roster_memberships").getFullList<{
       member: string;
       player: string;
@@ -48,21 +65,13 @@ export async function readLeagueStats(leagueId: string, season: string, source: 
       to_date?: string | null;
     }>({ filter: `league = '${leagueId}'`, fields: "member,player,from_round,to_round,to_date", requestKey: null }),
     readLeaguePlayerRounds(pb, { leagueId, season: code, basketNews }),
-    pb.collection("drafts").getFullList<{ id: string }>({ filter: `league = '${leagueId}'`, sort: "-created", fields: "id", requestKey: null }),
+    picksRead,
     pb.collection("players").getFullList<{ id: string; name: string; position: Position; basketnews_position?: Position; fantasy_position?: Position; club_code: string; club_name?: string; person_code?: string }>({
       fields: "id,name,position,basketnews_position,fantasy_position,club_code,club_name,person_code",
       requestKey: null,
     }),
     readRecordedLineups(pb, leagueId, code),
   ]);
-  const picks = drafts[0]
-    ? await pb.collection("picks").getFullList<{ overall_no: number; round: number; member: string; player: string }>({
-        filter: `draft = '${drafts[0].id}'`,
-        fields: "overall_no,round,member,player",
-        requestKey: null,
-      })
-    : [];
-  const progress = await readRoundProgress(season, session.token, snapshots.map((snapshot) => snapshot.round));
   const memberIds = [...new Set(windows.map((row) => row.member))];
   const lineups = resolveLineups({ recorded, rounds: [...new Set(lines.map((line) => line.round))], memberIds });
   const clubOf = new Map(pool.map((player) => [player.id, player.club_code]));
