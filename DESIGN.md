@@ -240,6 +240,13 @@ for a wider graphic silhouette, with Barlow Condensed retained for the app.
   always beside the club's crest.
 - `SubmitButton` tones: `live` (filled accent, the one act), `ink` (outlined),
   `liveOnField` (an act inside an accented row). Each renders `data-tone`.
+- `LoadingPage` and its bones (`BoneHeader`, `BoneFigure`, `BoneRows`,
+  `BoneTiles`, `BoneStrip`, `BoneText`, `BonePodium`, `BoneBoard`,
+  `BoneCourt`, `BoneScoreboard`) — `src/components/board.tsx`: a route's
+  `loading.tsx` draws its page's shapes, not a sentence. A bone is a faint tint
+  of ink (`bone`), so it shows the same on the ground and on a panel in both
+  themes. The page appears after 150 ms (`loading-in`), so a quick navigation
+  shows nothing; the label is for assistive tech only.
 
 Every interactive element: ≥ 44px target, visible focus (2px accent outline),
 hover, active, disabled and pending states.
@@ -259,7 +266,9 @@ All on one curve (`--ease-broadcast`, ease-out-quint), all end-state under
 | lower-third | draft night: "pick is in" wipes across every screen (~2s) | pick number |
 
 Plus the draft board's existing events (card lands, rule advances, pick
-springs) and the roll's slot drawn.
+springs) and the roll's slot drawn. One motion is not an event: a loading
+page's bones breathe (opacity 1 to 0.6, 1.4 s, alternating) so a long read
+looks alive. It too holds still under `prefers-reduced-motion`.
 
 ## Do and don't
 

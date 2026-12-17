@@ -21,6 +21,24 @@ keeps the tables, the open debt, the next step and the current phase's
 > next merge and then quietly misleads. Live at
 > [eurovafliai.com](https://eurovafliai.com).
 
+## Loading pages shaped like the page, 17 December 2026
+
+**Design.** Every route's `loading.tsx` drew one line of text over a dashed
+rule ("Loading this round…"), which the maintainer called outdated and too
+basic. Each now draws its page's shapes before its data: header, hero figure,
+the page's own rows, tiles, podium, court or board
+([story](log/slice-notes.md#loading-pages-shaped-like-the-page)).
+
+| Change | Where |
+|---|---|
+| `LoadingSheet` becomes `LoadingPage` plus ten bones; the shell's sidebar and the phone's tab bar are drawn too | `src/components/board.tsx`, DESIGN.md Components |
+| A bone is a faint tint of ink that breathes slowly; the page appears after 150 ms; both hold still under reduced motion | `bone`, `loading-in` (`globals.css`), DESIGN.md Moments |
+| Sixteen loading pages, four of them new: Matchday, Lineup, Stats and Trades no longer fall back to the league's | `src/app/**/loading.tsx` |
+
+**Try it on localhost:** `npm run dev`, set the browser's network panel to
+"Slow 4G", and move between Standings, a team, Stats and Matchday: each
+shows its own shape, never a sentence.
+
 ## Fewer prefetches on league pages, 16 December 2026
 
 **Speed.** Next prefetches every link in view, and for these dynamic pages
