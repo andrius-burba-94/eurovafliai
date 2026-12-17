@@ -21,6 +21,28 @@ keeps the tables, the open debt, the next step and the current phase's
 > next merge and then quietly misleads. Live at
 > [eurovafliai.com](https://eurovafliai.com).
 
+## Stats and My Team compute faster: the lineup optimizer, 17 December 2026
+
+**Speed.** With the reads fixed, the new Nginx log put Stats at 2.6–2.7 s
+and My Team at 2.9–3.6 s on the server, and PocketBase's timeline showed
+their reads done by 0.5 s: the rest was the League Stats calculation both
+pages run. A CPU profile on a production-sized league put 78% of it in
+`optimizeLineup`, which Hindsight runs for every team in every round
+([story](log/slice-notes.md#stats-and-my-team-compute-faster)).
+
+| Change | Where |
+|---|---|
+| A candidate lineup is scored from values first; one below the best so far is skipped before the sorting that was most of the cost. Every other candidate takes the unchanged path, so the answer is identical | `optimizeLineup` (`lib/lineups/optimize.ts`) |
+| The previous optimizer is kept in a test as the reference: 1,000 random squads (ties, missing estimates, current roles, three bench sizes) and 200 real-shaped ones choose exactly the same | `optimize-equivalence.test.ts` |
+
+On the production-sized benchmark, `leagueStats` went from 1,008 ms to
+192 ms and one optimization from 3.5 ms to 1.1 ms. Production is measured
+after the deploy from the timed Nginx log.
+
+**Try it on localhost:** `npx vitest run src/lib/lineups`. With `npm run dev`,
+Stats' Hindsight table and the Lineup page's suggested lineup are the same
+as before.
+
 ## Page timing in the Nginx log, 17 December 2026
 
 **Ops.** The box's shared access log uses `combined`, which records no

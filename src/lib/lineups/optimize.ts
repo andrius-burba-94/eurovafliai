@@ -41,6 +41,29 @@ function signature(roles: Readonly<Record<string, LineupRole>>): string {
 export function optimizeLineup(players: readonly OptimizationPlayer[], template: LineupTemplate): Optimization | null {
   if (template.starters !== 5) return null;
   const sorted = [...players].sort((a, b) => a.id.localeCompare(b.id));
+  // A candidate's score depends on values alone, never on how ties between
+  // players break, so it is cheap to know before the sorting that makes up
+  // most of the cost. One that scores below the best so far cannot change the
+  // answer and is skipped; every other one goes through unchanged. League
+  // Stats runs this for every team in every round.
+  const byValue = [...sorted].sort((a, b) => value(b) - value(a));
+  const quickScore = (starters: readonly OptimizationPlayer[], startingIds: ReadonlySet<string>) => {
+    let score = 0;
+    let captain = -Infinity;
+    for (const player of starters) {
+      score += value(player) * 2;
+      captain = Math.max(captain, value(player));
+    }
+    score += captain * 2;
+    let taken = 0;
+    for (const player of byValue) {
+      if (startingIds.has(player.id)) continue;
+      if (taken > template.bench) break;
+      score += taken === 0 ? value(player) * 2 : value(player);
+      taken += 1;
+    }
+    return score;
+  };
   let best: { result: Optimization; retained: number; signature: string } | null = null;
   for (const shape of FORMATIONS) {
     const [guards, forwards, centers] = shape.map((needed, index) =>
@@ -49,6 +72,7 @@ export function optimizeLineup(players: readonly OptimizationPlayer[], template:
     for (const g of guards!) for (const f of forwards!) for (const c of centers!) {
       const starters = [...g, ...f, ...c];
       const startingIds = new Set(starters.map((player) => player.id));
+      if (best && quickScore(starters, startingIds) < best.result.scoreHalfTenths) continue;
       const remaining = sorted.filter((player) => !startingIds.has(player.id));
       const captain = [...starters].sort((a, b) => value(b) - value(a) || Number(b.currentRole === "captain") - Number(a.currentRole === "captain") || a.id.localeCompare(b.id))[0]!;
       const sixth = [...remaining].sort((a, b) => value(b) - value(a) || Number(b.currentRole === "sixth") - Number(a.currentRole === "sixth") || a.id.localeCompare(b.id))[0];
