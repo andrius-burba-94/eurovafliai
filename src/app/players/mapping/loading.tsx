@@ -1,5 +1,10 @@
-import { LoadingSheet } from "@/components/board";
+import { BoneHeader, BoneRows, LoadingPage } from "@/components/board";
 
 export default function Loading() {
-  return <LoadingSheet label="Loading player mapping…" />;
+  return (
+    <LoadingPage label="Loading player mapping…">
+      <BoneHeader />
+      <BoneRows rows={10} />
+    </LoadingPage>
+  );
 }

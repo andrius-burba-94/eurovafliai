@@ -2793,3 +2793,33 @@ plan). More indexes would not help either: the busy reads already have
 theirs, and the data is small. The worker's repeated full-season reads
 (last season's 7,130 lines every 15 minutes, this season's to list stored
 games) are the next candidates; they cost the box, not the page.
+
+## Loading pages shaped like the page
+
+The maintainer found the loading screens outdated: one sentence over a
+dashed rule, the same on every route, and on four busy pages (Matchday,
+Lineup, Stats, Trades) the league's generic "Loading the league…". The
+direction (soft blocks that breathe, rather than dashed outlines) was
+offered as a choice; the question did not reach the maintainer, so the
+recommended one was built and is easy to turn down to outlines in one
+utility.
+
+A loading page now draws its page: the header (crest or portrait where the
+page has one), the hero figure DESIGN.md says each page leads with, and the
+page's own furniture — game tiles on Matchday, the podium on Standings, the
+court on Lineup, the board in the draft room, two box scores side by side
+on a game. They sit at the same measure and padding as `AppShell`, and the
+sidebar and the phone's tab bar are drawn too, so arriving content does not
+move the frame.
+
+The bones are a 15% tint of ink rather than `stock-high`: the raised stock
+is close to the panel's own colour in the dark theme, and at the low end of
+the breathing a row inside a framed bank disappeared. Ink over either ground
+keeps the same step in both themes. The whole page fades in after 150 ms,
+so a navigation that answers quickly shows nothing at all instead of a flash.
+
+Checked at 375 px and 1440 px, dark and light, with the dev server and a
+temporary route that rendered each loading page; the screenshot tool
+restarts CSS animations, so the captures were taken with animation off,
+which is also exactly what a reduced-motion reader sees. Impeccable's
+detector found nothing in the new code.

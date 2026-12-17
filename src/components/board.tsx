@@ -133,36 +133,219 @@ export function Sheet({
   );
 }
 
+/** Row widths that vary the way real names do, so a column of bones reads as a list and not a stripe. */
+const BONE_WIDTHS = ["w-[72%]", "w-[58%]", "w-[66%]", "w-1/2", "w-[62%]", "w-[45%]", "w-[70%]", "w-[54%]"] as const;
+const boneWidth = (index: number) => BONE_WIDTHS[index % BONE_WIDTHS.length];
+
 /**
- * The route-level loading fallback: a sheet with one label and one waiting
- * slot, so a navigation shows the board's own shape rather than a spinner.
+ * The route-level loading fallback: the page it stands in for, drawn as its
+ * shapes (header, hero figure, rows) before its data arrives, so a navigation
+ * keeps the page's layout instead of flashing a sentence.
  *
  * Deliberately **not** a `Sheet`/`<main>`: the App Router streams this beside
  * the resolving page, and two `<main id="main">` would break the skip link
- * (slice 8.4). Same column measure, no landmark.
+ * (slice 8.4). Same column measure as `AppShell`, no landmark.
  *
- * Since 11.1 it also draws the app shell's frame — an empty sidebar column and
- * header band, no data — because the shell is rendered by each page, and a
- * fallback without it made the sidebar vanish for the length of every
- * navigation.
+ * Since 11.1 it also draws the app shell's frame, because the shell is
+ * rendered by each page, and a fallback without it made the sidebar vanish for
+ * the length of every navigation. The phone's tab bar is drawn for the same
+ * reason. The bones fade in after a beat, so a quick navigation shows nothing
+ * at all; assistive tech hears `label`.
  */
-export function LoadingSheet({ label }: { label: string }) {
+export function LoadingPage({ label, measure = "wide", children }: { label: string; measure?: Measure; children: ReactNode }) {
   return (
     <div className="flex min-h-0 flex-1">
-      <div
-        aria-hidden="true"
-        className="hidden w-60 shrink-0 border-r border-rail/40 lg:block"
-      />
+      <div aria-hidden="true" className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-panel-border bg-stock-sunk px-4 py-3 lg:flex">
+        <span className="bone mt-1 h-8 w-36" />
+        <span className="mt-6 flex flex-col gap-4 px-3">
+          {Array.from({ length: 7 }, (_, index) => (
+            <span key={index} className={`bone h-4 ${boneWidth(index)}`} />
+          ))}
+        </span>
+      </div>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div aria-hidden="true" className="min-h-14 border-b border-rail/40" />
-        <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-5 py-8 sm:gap-slot sm:px-8 sm:py-12">
-          <p className="text-sm text-ink-soft" role="status">
+        <div aria-hidden="true" className="min-h-14 border-b border-panel-border lg:hidden" />
+        <div className={`mx-auto flex w-full min-w-0 ${MEASURE[measure]} flex-1 flex-col gap-6 px-5 pt-7 pb-28 sm:gap-7 sm:px-8 sm:pt-9 lg:pb-12`}>
+          <p role="status" className="sr-only">
             {label}
           </p>
-          <div className="slot-waiting min-h-16" aria-hidden="true" />
+          <div aria-hidden="true" className="loading-in flex flex-col gap-6 sm:gap-7">
+            {children}
+          </div>
         </div>
       </div>
+      <div aria-hidden="true" className="fixed inset-x-0 bottom-0 z-30 h-(--tabs-height) border-t border-panel-border bg-stock-sunk lg:hidden" />
     </div>
+  );
+}
+
+/** A `PageHeader` before its words: the eyebrow, the display title, the lead. `crest` leads a team's or a player's header. */
+export function BoneHeader({ crest, action = false }: { crest?: "round" | "portrait"; action?: boolean }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+      <div className="flex min-w-0 flex-1 items-end gap-4">
+        {crest === "round" ? <span className="bone size-14 shrink-0 rounded-full" /> : null}
+        {crest === "portrait" ? <span className="bone h-20 w-16 shrink-0" /> : null}
+        <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+          <span className="bone h-3 w-24" />
+          <span className="bone h-9 w-3/4 max-w-80 sm:h-11" />
+          <span className="bone h-4 w-full max-w-md" />
+        </div>
+      </div>
+      {action ? <span className="bone h-11 w-40 rounded-lg" /> : null}
+    </div>
+  );
+}
+
+/** The page's answer at scoreboard size (DESIGN.md: lead with the answer), with up to two smaller figures beside it. */
+export function BoneFigure({ beside = 0 }: { beside?: 0 | 1 | 2 }) {
+  return (
+    <div className="flex flex-wrap items-end gap-x-10 gap-y-4">
+      <span className="flex flex-col gap-2">
+        <span className="bone h-3 w-20" />
+        <span className="bone h-14 w-40 sm:h-16" />
+      </span>
+      {Array.from({ length: beside }, (_, index) => (
+        <span key={index} className="flex flex-col gap-2">
+          <span className="bone h-3 w-16" />
+          <span className="bone h-9 w-24" />
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** A framed `Bank` of rows: a crest or patch, a name, a figure. */
+export function BoneRows({ rows, lead = "crest", titled = true }: { rows: number; lead?: "crest" | "patch" | "rank"; titled?: boolean }) {
+  return (
+    <div className="bank-framed flex flex-col gap-3">
+      {titled ? <span className="bone h-6 w-44" /> : null}
+      <span className="flex flex-col">
+        {Array.from({ length: rows }, (_, index) => (
+          <span key={index} className="flex min-h-11 items-center gap-3 border-b border-panel-border py-2 last:border-b-0">
+            {lead === "crest" ? <span className="bone size-7 shrink-0 rounded-full" /> : null}
+            {lead === "patch" ? <span className="bone h-6 w-6 shrink-0" /> : null}
+            {lead === "rank" ? <span className="bone h-4 w-5 shrink-0" /> : null}
+            <span className="min-w-0 flex-1">
+              <span className={`bone block h-4 ${boneWidth(index)}`} />
+            </span>
+            <span className="bone h-4 w-12 shrink-0" />
+          </span>
+        ))}
+      </span>
+    </div>
+  );
+}
+
+/** Game tiles: two clubs and a score each, as the round's schedule and the side panel lay them out. */
+export function BoneTiles({ count }: { count: number }) {
+  return (
+    <span className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      {Array.from({ length: count }, (_, index) => (
+        <span key={index} className="flex min-h-16 items-center gap-3 rounded-card border border-panel-border px-3 py-2.5">
+          <span className="flex flex-1 flex-col gap-2">
+            <span className="flex items-center gap-2">
+              <span className="bone size-6 rounded-full" />
+              <span className="bone h-3.5 w-14" />
+              <span className="bone ml-auto h-4 w-8" />
+            </span>
+            <span className="flex items-center gap-2">
+              <span className="bone size-6 rounded-full" />
+              <span className="bone h-3.5 w-16" />
+              <span className="bone ml-auto h-4 w-8" />
+            </span>
+          </span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** A strip of labelled figures, as a team's profile and a player's season lay them out. */
+export function BoneStrip({ cells }: { cells: 4 | 8 }) {
+  return (
+    <span className={`grid grid-cols-2 gap-px overflow-hidden rounded-card border border-panel-border bg-panel-border sm:grid-cols-4 ${cells === 8 ? "2xl:grid-cols-8" : ""}`}>
+      {Array.from({ length: cells }, (_, index) => (
+        <span key={index} className="flex flex-col gap-2 bg-stock px-4 py-3">
+          <span className="bone h-3 w-16" />
+          <span className="bone h-7 w-20" />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** Lines of prose: a written round, a deal's note. */
+export function BoneText({ lines }: { lines: number }) {
+  return (
+    <span className="flex max-w-[62ch] flex-col gap-2.5">
+      {Array.from({ length: lines }, (_, index) => (
+        <span key={index} className={`bone h-4 ${index === lines - 1 ? "w-2/3" : "w-full"}`} />
+      ))}
+    </span>
+  );
+}
+
+/** The standings' podium: second, first, third, by height. */
+export function BonePodium() {
+  return (
+    <span className="grid grid-cols-3 items-end gap-3 sm:max-w-xl">
+      {["h-24", "h-32", "h-20"].map((height, index) => (
+        <span key={index} className="flex flex-col items-center gap-2">
+          <span className="bone size-10 rounded-full" />
+          <span className={`bone w-full rounded-card ${height}`} />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** The draft board: a column per team, a slot per round. */
+export function BoneBoard({ teams, rounds }: { teams: number; rounds: number }) {
+  return (
+    <span className="grid gap-1.5 overflow-hidden" style={{ gridTemplateColumns: `repeat(${teams}, minmax(4.5rem, 1fr))` }}>
+      {Array.from({ length: teams * rounds }, (_, index) => (
+        <span key={index} className="bone h-14" />
+      ))}
+    </span>
+  );
+}
+
+/** The lineup's court: five starters in a three-and-two, the bench below. */
+export function BoneCourt() {
+  return (
+    <span className="flex flex-col items-center gap-6 rounded-card border border-panel-border px-4 py-8">
+      {[3, 2].map((count, row) => (
+        <span key={row} className="flex justify-center gap-6 sm:gap-10">
+          {Array.from({ length: count }, (_, index) => (
+            <span key={index} className="flex flex-col items-center gap-2">
+              <span className="bone size-16 rounded-full sm:size-20" />
+              <span className="bone h-3.5 w-16" />
+            </span>
+          ))}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** A game's scoreboard: two clubs, two scores, the state between them. */
+export function BoneScoreboard() {
+  return (
+    <span className="flex items-center justify-between gap-4 rounded-card border border-panel-border px-4 py-5 sm:px-8">
+      <span className="flex flex-col items-center gap-2">
+        <span className="bone size-14 rounded-full sm:size-20" />
+        <span className="bone h-4 w-20" />
+      </span>
+      <span className="flex flex-col items-center gap-2">
+        <span className="bone h-12 w-32 sm:h-16 sm:w-44" />
+        <span className="bone h-3 w-16" />
+      </span>
+      <span className="flex flex-col items-center gap-2">
+        <span className="bone size-14 rounded-full sm:size-20" />
+        <span className="bone h-4 w-20" />
+      </span>
+    </span>
   );
 }
 
