@@ -194,3 +194,42 @@ League Home no faster. Rebuilding visit timelines from PocketBase's log and
 reading Nginx's access log for the same seconds is what found the real
 costs (the season read on Stats and My Team, the double render, the
 prefetch waves) and led to the timed log above.
+
+## The speed work of 16 and 17 December
+
+Seven PRs reached production in two deploys. CI on `main` cancels a run when
+a newer merge lands, so #241 to #245 deployed together as `7f70278`
+(17 December, 21:12 UTC) and #246 as `cfc5c75` (21:45 UTC). Neither shipped a
+migration. After each, checked on the box:
+- `git rev-parse` matched, both PM2 apps online, the web error log empty.
+- `7f70278`'s build carries the loading pages' `loading-arrives` keyframes in
+  its CSS and the render-once `updated >=` check in its client chunks.
+- The vhost: the timing lines were copied into the live file at 21:06 UTC
+  (backup in `/root/eurovafliai.labrium.online.before-timing-20261217`),
+  `nginx -t` passed (its three `protocol options redefined` warnings belong
+  to sibling sites), and the reload was clean. The new log's first line was
+  `GET /login … 200 … rt=0.016 urt=0.015`. The next deploy's vhost comparison
+  raised no warning.
+
+**Measured with the timed log**, server time per navigation in
+eurovafliai-26-27. On `7f70278`: Standings 0.26–0.29 s, Matchday
+0.30–0.34 s, Scout 0.30–0.36 s, Lineup 0.35 s, Recap 0.30–0.68 s, Trades
+0.45–0.53 s, Home 0.55–0.56 s, Stats 2.65–2.68 s, My Team 2.92–3.59 s. On
+`cfc5c75`: My Team 0.90 s and Stats 0.96 s; the rest within their earlier
+range. The Hostinger league read the same after `cfc5c75` (My Team 1.00 s,
+Stats 1.02 s, the rest 0.29–0.61 s).
+
+How the two slow pages were found: their PocketBase timelines on `7f70278`
+showed every data read done by about 0.5 s, then no database activity for
+2.9 s (My Team) and 2.0 s (Stats) before the shell read the league. A CPU
+profile of `leagueStats` on a production-sized synthetic league put 78% of
+it in `optimizeLineup`. On `cfc5c75` that gap is 0.33 s on both pages.
+
+On `7f70278` a Matchday visit had one page payload, not two, and its
+prefetches were the navigation's alone: about seven a navigation, down from
+about thirty a render twice over.
+
+The timed log's `rt` is the server's; a phone adds its network and
+rendering. Reading it: leave `/pb/api/realtime` out (its `rt` is how long a
+stream stayed open), and count an `_rsc=` request over about 4 KB as a
+navigation, under it as a prefetch.
