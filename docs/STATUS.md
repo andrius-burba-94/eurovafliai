@@ -21,6 +21,34 @@ keeps the tables, the open debt, the next step and the current phase's
 > next merge and then quietly misleads. Live at
 > [eurovafliai.com](https://eurovafliai.com).
 
+## League Stats stored by the worker, 18 December 2026
+
+**Speed.** After the optimizer, Stats and My Team still spent about 0.5 s
+reading every box score of the season and 0.33 s computing League Stats on
+every visit, though the result only changes when an import, a trade, a
+lineup or a standings recompute does
+([story](log/slice-notes.md#league-stats-stored-by-the-worker)).
+
+| Change | Where |
+|---|---|
+| `league_stats`: one row per (league, season) holding the computed page and the `basis` it was computed from; readable by the league's members, written by the superuser, unique(league, season) | `pb/pb_migrations/1791800000_created_league_stats.js`, `pb-verify-rules.mjs` |
+| `basis`: each input collection's row count and newest `updated`, and the league's scoring source. Any write or deletion moves it | `leagueStatsBasis` (`lib/stats/league-stats-store.ts`) |
+| A page serves the stored row only when the basis it reads now matches; otherwise it computes live, as before | `leagueStatsFor`, `readLeagueStats` |
+| The worker's league stats pass recomputes a league whose basis moved, every minute | `refreshAllLeagueStats`, `src/worker/index.ts` |
+| The computation itself moved, unchanged, out of the server-only query so the worker can run it | `computeLeagueStatsPage` |
+
+**Failure recovery.** One upsert per league per pass. If it fails, the old
+row stays, its basis no longer matches, and pages compute live until the
+next pass. Two passes racing meet the unique index and the loser updates the
+winner's row. The basis is read before the data, so a write landing
+mid-computation leaves a row that looks older than it is: a live
+computation, never stale stats.
+
+**Try it on localhost:** `npx vitest run src/lib/stats/league-stats-store.test.ts`.
+With `npm run dev` and `npm run worker:dev`, open `/l/<league>/stats` a minute
+after the worker starts: the worker logs `league stats · 1 written`, and the
+page is the same as before.
+
 ## Stats and My Team compute faster: the lineup optimizer, 17 December 2026
 
 **Speed.** With the reads fixed, the new Nginx log put Stats at 2.6–2.7 s

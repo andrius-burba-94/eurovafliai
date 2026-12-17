@@ -64,6 +64,7 @@ const SUPERUSER_WRITE = {
   position_questions: "only the worker and the answer action write them",
   ai_writeups: "the worker writes them",
   player_outlooks: "the worker writes them",
+  league_stats: "the worker writes them",
   source_player_questions: "",
   basketnews_roster_batches: "",
 };
@@ -96,6 +97,7 @@ const READ_RULES = [
   ],
   ["player_game_stats", signedIn, "is readable by any signed-in member — any player's game log"],
   ["standings_snapshots", ownLeague, "is readable only by members of that league"],
+  ["league_stats", ownLeague, "is readable only by members of that league — it is built from rows only they can read"],
   ["roster_memberships", ownLeague, "is readable only by members of that league"],
   ["transactions", ownLeague, "is readable only by members of that league"],
   ["round_lineups", ownLeague, "is readable only by members of that league"],
@@ -210,6 +212,11 @@ const INDEXES = [
     /UNIQUE.*`player_outlooks`.*\(`season`,\s*`ruleset`,\s*`player`\)/,
     "unique index on player_outlooks(season, ruleset, player)",
   ],
+  [
+    "league_stats",
+    /UNIQUE.*`league_stats`.*\(`league`,\s*`season`\)/,
+    "unique index on league_stats(league, season)",
+  ],
 ];
 
 // `required: true` on a bool or a number is a truthy test, so it would reject
@@ -268,6 +275,7 @@ const FIELDS = [
 // Deleted in this order — reverse dependency — so the database is left as we
 // found it.
 const CLEANUP_ORDER = [
+  "league_stats",
   "source_player_questions",
   "basketnews_roster_batches",
   "position_questions",

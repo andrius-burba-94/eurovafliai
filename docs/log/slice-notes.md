@@ -2936,3 +2936,33 @@ on 1,000 random squads built to produce ties and on 200 real-shaped ones.
 On the same benchmark `leagueStats` fell from 1,008 to 192 ms. The lineup
 page's suggested lineup runs the same function in the browser and gets the
 same gain.
+
+## League Stats stored by the worker
+
+With the optimizer fixed, Stats and My Team spent their remaining second on
+work that repeats on every visit: every box score of the season (about 0.35 s
+in five parallel pages) and `leagueStats` (0.33 s). The result changes only
+when one of its inputs does.
+
+Where the stored result lives was the decision. A cache in the Next process
+would have been shorter but served one member's read to another and lost
+itself on every deploy. Storing it in PocketBase, written by the worker,
+follows what standings and player outlooks already do, and a page keeps
+reading with the viewer's token. Every input is readable by any signed-in
+user (box scores, fixtures, the pool) or by every member of the league
+(windows, lineups, drafts, snapshots), so a member and the worker see the
+same rows and compute the same page.
+
+Freshness is decided per visit, not by a clock. `basis` is each input's row
+count and newest `updated`, plus the league's scoring source, which changes
+positions. A write stamps `updated`; a deletion changes the count; a pick or
+a rollback also writes its draft, which stands for the picks. The page reads
+the basis (seven one-row reads in parallel) beside the stored row and serves
+the row only on a match. So the stored copy is never stale: at worst it is
+not used, and the page does what it did before. The worker checks every
+minute and recomputes only a league whose basis moved.
+
+The computation moved out of the server-only `readLeagueStats` unchanged,
+except that it reads fixtures and snapshots through the client it is given
+instead of opening its own from the session. `readStandingsSnapshots` now
+calls the same reader.
