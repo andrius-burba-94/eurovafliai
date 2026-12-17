@@ -30,6 +30,7 @@ export function WriteupStrip({
   canRewrite,
   settingsHref,
   authToken,
+  renderedAt,
   briefs = null,
 }: {
   leagueId: string;
@@ -43,6 +44,7 @@ export function WriteupStrip({
   canRewrite: boolean;
   settingsHref: string;
   authToken: string;
+  renderedAt: string;
   /** The commissioner's count of the round's briefs; null for anyone else, or a round with none. */
   briefs?: { readonly written: number; readonly total: number; readonly rewriting: boolean } | null;
 }) {
@@ -56,6 +58,7 @@ export function WriteupStrip({
   // claim is no reason to re-render the recap.
   useLiveRefresh({
     authToken,
+    renderedAt,
     topics: [{
       collection: "ai_writeups",
       topic: "*",
