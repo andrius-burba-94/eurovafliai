@@ -9,6 +9,7 @@ import { resolveSeason, SeasonControl } from "@/components/season-control";
 import { TeamPicker } from "@/components/team-picker";
 import { readComparisonPlayers } from "@/lib/stats/comparison-queries";
 import { getSession } from "@/lib/auth/session";
+import { requestStartedAt } from "@/lib/request-time";
 import { serverConfig } from "@/lib/config/server";
 import { getLeagueWithMembers } from "@/lib/leagues/queries";
 import { navLeagueFrom } from "@/lib/nav/league";
@@ -44,6 +45,7 @@ export default async function LineupPage({
   params,
   searchParams,
 }: PageProps<"/l/[league]/lineup">) {
+  const renderedAt = requestStartedAt();
   const session = await getSession();
   if (!session) redirect("/login?error=unauthorized");
 
@@ -127,6 +129,7 @@ export default async function LineupPage({
           <LiveFeed
             testId="lineup-feed-status"
             authToken={session.token}
+            renderedAt={renderedAt}
             season={season}
             round={round}
             checkedAt={live.checkedAt}
