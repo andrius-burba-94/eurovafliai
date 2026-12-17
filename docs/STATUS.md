@@ -43,6 +43,25 @@ reminder.
 `grep -v realtime /var/log/nginx/eurovafliai.access.log | grep -o '"GET [^ ]*\|rt=[0-9.]*' | paste - - | sort -t= -k2 -rn | head`
 lists the slowest requests with their times.
 
+## Faster Stats and My Team, 16 December 2026
+
+**Speed.** Both pages read every box score of the season (3,949 lines at
+round 17) through the SDK's `getFullList`, which asks for page two only after
+page one arrives: four pages one after another, about 0.6 s, while the rest of
+either page's reads were done by 0.3 s. My Team then read the round progress
+and the live round only after the whole Stats calculation
+([story](log/slice-notes.md#faster-stats-and-my-team)).
+
+| Change | Where |
+|---|---|
+| A season-wide read counts first, then asks for every page at once | `readAllPages` (`lib/pb/all-pages.ts`), used by `readLeaguePlayerRounds` |
+| Stats' picks wait only for the draft's id, its round progress only for the standings snapshots | `readLeagueStats` |
+| My Team reads the live round beside the stats, not after them | `[team]/page.tsx` |
+
+**Try it on localhost:** `npx vitest run src/lib/pb/all-pages.test.ts
+src/lib/stats/player-rounds.test.ts`. With `npm run dev`, `/l/<league>/stats`
+and a team page show the same tables and the same "Round N so far" as before.
+
 ## Faster league pages: the matchday reads, 16 December 2026
 
 **Speed.** PocketBase's request log for 10–15 December put a typical page

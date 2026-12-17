@@ -95,6 +95,20 @@ describe("readLeaguePlayerRounds", () => {
     expect(new Set(lines.map((line) => line.player))).toEqual(new Set(players));
   });
 
+  it("reads a whole season longer than one page, every line once", async () => {
+    const pb = fakePb({
+      data: {
+        player_game_stats: Array.from({ length: 2500 }, (_, index) => ({
+          id: `s${String(index).padStart(14, "0")}`, player: `p${index % 300}`, season: "E2026", round: 1 + (index % 17), game_code: index, fantasy_pts: 10, pir: 1, club_code: "IST",
+        })),
+        round_lineups: [],
+      },
+    });
+    const lines = await readLeaguePlayerRounds(pb.client, { leagueId: "bn", season: "E2026", basketNews: false });
+    expect(lines).toHaveLength(2500);
+    expect(lines.reduce((sum, line) => sum + line.fantasy_pts, 0)).toBe(25000);
+  });
+
   it("narrows to one round", async () => {
     const lines = await readLeaguePlayerRounds(league(true).client, { leagueId: "bn", season: "E2026", basketNews: true, round: 5 });
     expect(lines.map((line) => [line.player, line.round, line.fantasy_pts])).toEqual([

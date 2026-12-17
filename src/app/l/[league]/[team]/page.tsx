@@ -32,6 +32,7 @@ import { liveRound } from "@/lib/season/dashboard";
 import { movementOf, ordinal } from "@/lib/season/story";
 import { placeTint } from "@/lib/season/tint";
 import { readLeagueStats } from "@/lib/stats/league-stats-queries";
+import { readStandingsSnapshots } from "@/lib/stats/queries";
 import { teamSummary } from "@/lib/stats/team-summary";
 
 import { ImpactList } from "./impact-list";
@@ -85,28 +86,37 @@ export default async function TeamPage({
       row.teamName.trim() ? row.teamName : row.name,
     ]),
   );
-  const [roster, deals, panel, statsPage] = await Promise.all([
+  // The live round does not wait for the season's stats: its progress needs
+  // only which rounds have a standings snapshot, and agrees with the stats'
+  // finished rounds, since an unplayed round is never complete.
+  const liveRead =
+    season === currentSeason && data.league.status === "season"
+      ? readStandingsSnapshots(id, season)
+          .then((snapshots) => readRoundProgress(season, session.token, snapshots.map((snap) => snap.round)))
+          .then(async (progress) => {
+            const live = liveRound(progress);
+            const matchday = live
+              ? await readMatchdayData({
+                  leagueId: id,
+                  memberIds: data.members.map((row) => row.id),
+                  season,
+                  requestedRound: live.round,
+                  token: session.token,
+                  basketNews: Boolean(data.league.basketnews_team_id),
+                }).catch(() => null)
+              : null;
+            return { live, matchday };
+          })
+          .catch(() => ({ live: null, matchday: null }))
+      : Promise.resolve({ live: null, matchday: null });
+  const [roster, deals, panel, statsPage, { live, matchday }] = await Promise.all([
     readMemberRoster(id, memberId, season, leagueSource(data.league)),
     readMemberDeals(id, memberId, season, teamNames, Boolean(data.league.basketnews_team_id)),
     readPanel({ leagueId: id, season, teamNames, source: leagueSource(data.league) }),
     readLeagueStats(id, season, leagueSource(data.league)).catch(() => null),
+    liveRead,
   ]);
   const finishedSnapshots = statsPage?.snapshots ?? [];
-  const progress =
-    season === currentSeason && data.league.status === "season"
-      ? await readRoundProgress(season, session.token, finishedSnapshots.map((snap) => snap.round)).catch(() => null)
-      : null;
-  const live = progress ? liveRound(progress) : null;
-  const matchday = live
-    ? await readMatchdayData({
-        leagueId: id,
-        memberIds: data.members.map((row) => row.id),
-        season,
-        requestedRound: live.round,
-        token: session.token,
-        basketNews: Boolean(data.league.basketnews_team_id),
-      }).catch(() => null)
-    : null;
   const liveRow = matchday?.ranks.find((row) => row.memberId === memberId) ?? null;
 
   const template = data.settings.roster_template;
