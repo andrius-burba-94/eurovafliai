@@ -43,6 +43,24 @@ reminder.
 `grep -v realtime /var/log/nginx/eurovafliai.access.log | grep -o '"GET [^ ]*\|rt=[0-9.]*' | paste - - | sort -t= -k2 -rn | head`
 lists the slowest requests with their times.
 
+## Fewer prefetches on league pages, 16 December 2026
+
+**Speed.** Next prefetches every link in view, and for these dynamic pages
+each prefetch is a request the server renders. One Matchday render on
+15 December set off about thirty: eleven box scores, both round arrows, ten
+team rows, and the navigation, all served by one Node process alongside the
+page itself, and all over a phone's connection
+([story](log/slice-notes.md#fewer-prefetches-on-league-pages)).
+
+| Change | Where |
+|---|---|
+| Links that repeat down a page do not prefetch: round arrows, game tiles, ticker chips, team rows, player links, box-score names, Matchday's game and team links | `RoundStepper`, `GameTile`, `TickerChip`, `RoundLadder`, `PlayerStatsLink`, `box-score.tsx`, `matchday/page.tsx` |
+| The main navigation and one-off links keep Next's default prefetch | `AppShell` |
+
+**Try it on localhost:** `npm run build && npm start` (prefetching only runs
+in production), open `/l/<league>/matchday` with the network panel: no
+`games/` or `?round=` requests until one is clicked.
+
 ## Live pages render once per visit, 16 December 2026
 
 **Speed.** Nginx's log of a Matchday visit on 15 December showed the page

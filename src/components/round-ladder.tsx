@@ -45,6 +45,7 @@ export function RoundLadder({
         return (
           <Slot key={row.memberId} testId={`${testId}-row`} state="filled" nowrap>
             <Link
+              prefetch={false}
               href={hrefOf(row.memberId)}
               data-testid={`${testId}-team`}
               className={`-mx-3 -my-3 flex min-h-12 min-w-0 flex-1 items-center px-3 py-2.5 transition-colors hover:bg-ink/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-live ${dense ? "gap-2" : "gap-3"}`}

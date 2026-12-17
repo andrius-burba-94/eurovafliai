@@ -78,6 +78,7 @@ export function GameTile({
   return (
     <li data-testid={testId} data-state={state} className="flex min-w-0">
       <Link
+        prefetch={false}
         href={href}
         aria-label={spoken.replace(/\s+/g, " ")}
         data-testid={testId ? `${testId}-link` : undefined}

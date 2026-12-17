@@ -398,7 +398,7 @@ function PlayerName({ row, href, paired }: { row: BoxRow; href?: string; paired:
   );
   const shape = `flex min-h-11 min-w-0 max-w-36 items-center font-semibold pointer-fine:min-h-6.5 sm:max-w-52 ${paired ? "@min-[60rem]/box:max-w-26" : "@min-[60rem]/box:max-w-44"}`;
   return href ? (
-    <Link href={href} title={full} className={`${shape} hover:text-live hover:underline ${focusRing}`}>
+    <Link prefetch={false} href={href} title={full} className={`${shape} hover:text-live hover:underline ${focusRing}`}>
       {label}
     </Link>
   ) : (
