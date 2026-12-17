@@ -36,8 +36,32 @@ pages run. A CPU profile on a production-sized league put 78% of it in
 | The previous optimizer is kept in a test as the reference: 1,000 random squads (ties, missing estimates, current roles, three bench sizes) and 200 real-shaped ones choose exactly the same | `optimize-equivalence.test.ts` |
 
 On the production-sized benchmark, `leagueStats` went from 1,008 ms to
-192 ms and one optimization from 3.5 ms to 1.1 ms. Production is measured
-after the deploy from the timed Nginx log.
+192 ms and one optimization from 3.5 ms to 1.1 ms.
+
+**Measured on production** (server time per navigation, `rt=` in the timed
+Nginx log, eurovafliai-26-27, 17 December 2026; before at 21:17–21:18 UTC
+on `7f70278` (the five speed PRs, without this one), after at 21:52 UTC on
+`cfc5c75`;
+[deploy check](log/deploy-checks.md#the-speed-work-of-16-and-17-december)):
+
+| Page | Before the optimizer | After |
+|---|---|---|
+| My Team | 2.92–3.59 s | 0.90 s |
+| Stats | 2.65–2.68 s | 0.96 s |
+| Home | 0.55–0.56 s | 0.52–0.56 s |
+| Trades | 0.45–0.53 s | 0.46 s |
+| Lineup | 0.35 s | 0.38 s |
+| Scout | 0.30–0.36 s | 0.38 s |
+| Recap | 0.30–0.68 s | 0.32 s |
+| Matchday | 0.30–0.34 s | 0.29–0.34 s |
+| Standings | 0.26–0.29 s | 0.24 s |
+
+PocketBase's timeline for the same requests: the compute gap between the
+last data read and the shell's read fell from 2.9 s (My Team) and 2.0 s
+(Stats) to 0.33 s on both. What is left on those two pages is about 0.5 s
+of reads (the season's five pages in parallel take about 0.35 s), 0.33 s of
+`leagueStats`, and rendering. Times are the server's; a phone adds its
+network and rendering.
 
 **Try it on localhost:** `npx vitest run src/lib/lineups`. With `npm run dev`,
 Stats' Hindsight table and the Lineup page's suggested lineup are the same
@@ -55,11 +79,11 @@ request's time ([deploy check](log/deploy-checks.md#trades-and-matchday-reads-23
 | `log_format eurovafliai_timed`: `combined` plus `rt=$request_time urt=$upstream_response_time` | `deploy/nginx/eurovafliai.labrium.online.conf` |
 | This site logs to `/var/log/nginx/eurovafliai.access.log`, rotated by the box's stock nginx logrotate (`/var/log/nginx/*.log`) | same |
 
-**Not live until applied by hand.** The vhost is installed by hand (its
-header says how) and certbot owns the live file's TLS lines, so after merge
-the two additions are copied into the live file, then `nginx -t` and a
-reload. Until then `deploy.sh` warns that the vhost differs, which is the
-reminder.
+**Applied by hand on 17 December 2026, 21:06 UTC.** The vhost is installed
+by hand (its header says how) and certbot owns the live file's TLS lines, so
+the two additions were copied into the live file with a backup
+(`/root/eurovafliai.labrium.online.before-timing-20261217`), then `nginx -t`
+and a reload. The next deploy's vhost comparison was quiet.
 
 **Try it on the box:** after a few visits,
 `grep -v realtime /var/log/nginx/eurovafliai.access.log | grep -o '"GET [^ ]*\|rt=[0-9.]*' | paste - - | sort -t= -k2 -rn | head`
@@ -153,9 +177,11 @@ the round's box-score lines ([story](log/slice-notes.md#faster-league-pages-the-
 | The league's memberships and standings no longer wait for the season's fixtures; only the round's own reads do | `readMatchdayData` |
 | A best night from a recorded game no live box score covered is still named, from one read of that player | `readNamedPlayer` |
 
-**Not measured end to end yet.** Nginx logs no request time, so the gain is
-PocketBase-side. After the deploy, the same request-log summary over a few
-days says what a visit costs now.
+**Measured.** It saved about 20 ms of database time, not the larger gain
+estimated: on PocketBase's timeline the narrower reads ran in parallel at
+26–45 ms each, against 72 ms for the old pool read. Matchday is 0.29–0.34 s
+on the server since the timed log began (see the table under *Stats and My
+Team compute faster*).
 
 **Try it on localhost:** `npx vitest run src/lib/live/queries.test.ts`. With
 `npm run dev`, League Home and `/l/<league>/matchday` show the same ranks, scores
