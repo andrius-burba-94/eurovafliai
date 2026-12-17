@@ -152,7 +152,7 @@ export function RoundStepper({
       className="inline-flex items-center overflow-hidden rounded-full border border-rule-strong"
     >
       {round > min ? (
-        <Link href={hrefFor(round - 1)} className={step} aria-label={`${label} ${round - 1}`} data-testid={`${testId}-previous`}>
+        <Link prefetch={false} href={hrefFor(round - 1)} className={step} aria-label={`${label} ${round - 1}`} data-testid={`${testId}-previous`}>
           &lsaquo;
         </Link>
       ) : (
@@ -164,7 +164,7 @@ export function RoundStepper({
         {label} {round}
       </span>
       {round < max ? (
-        <Link href={hrefFor(round + 1)} className={step} aria-label={`${label} ${round + 1}`} data-testid={`${testId}-next`}>
+        <Link prefetch={false} href={hrefFor(round + 1)} className={step} aria-label={`${label} ${round + 1}`} data-testid={`${testId}-next`}>
           &rsaquo;
         </Link>
       ) : (

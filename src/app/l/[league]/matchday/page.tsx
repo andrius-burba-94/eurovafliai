@@ -260,7 +260,7 @@ export default async function MatchdayPage({ params, searchParams }: PageProps<"
                         <span className="flex items-center gap-1">
                           <ClubCrest clubCode={player.clubCode} />
                           {fixture ? (
-                            <Link href={gameHref(fixture.game_code, data.league)} className="font-semibold text-ink-soft underline-offset-2 hover:text-live hover:underline">
+                            <Link prefetch={false} href={gameHref(fixture.game_code, data.league)} className="font-semibold text-ink-soft underline-offset-2 hover:text-live hover:underline">
                               {clubLabel(fixture.local_club)} v {clubLabel(fixture.road_club)}
                             </Link>
                           ) : "No game this round"}
@@ -342,6 +342,7 @@ export default async function MatchdayPage({ params, searchParams }: PageProps<"
                   return (
                     <li key={row.memberId}>
                       <Link
+                        prefetch={false}
                         href={hrefFor({ member: row.memberId })}
                         aria-current={shown ? "true" : undefined}
                         aria-label={`Watch ${teamName(row.memberId)}, ${ordinal(row.rank)}`}

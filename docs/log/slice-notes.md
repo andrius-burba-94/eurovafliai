@@ -2856,3 +2856,23 @@ refresh everywhere: what a sleeping phone missed has no render time to ask
 from. `connectCatchUp` holds that rule and is tested without React;
 `requestStartedAt` is React's per-request cache, so the first call fixes
 the time and the page makes it before its reads.
+
+## Fewer prefetches on league pages
+
+The Nginx log of one Matchday visit on 15 December held about sixty
+`_rsc=` requests within a second of the page: two for every link in view,
+and the whole set twice (the second time after the live feed's refresh,
+which the render-once slice removes). Next's default for a dynamic route
+prefetches down to its `loading.tsx`, so each is small (0.2 to 1.6 KB) and
+does not touch PocketBase, but each is still a request the one Node process
+renders while it renders the page that was asked for, and each crosses a
+phone's connection.
+
+Most of them were links that repeat down a page: every game of the round,
+the round arrows, each team in the table, every player. A visitor follows
+one of those at most, and a prefetched loading shell is no faster to show
+than the page is to start arriving. The main navigation keeps its prefetch:
+it is a dozen links, and it is what lets the top-level pages answer a tap
+at once. `prefetch={false}` on a Next link also turns off the prefetch on
+hover, per the installed docs, so the trade is a click that starts its
+request on the click.
