@@ -168,3 +168,29 @@ read the new lines on their own (`84 written`, then `72 written`): 612
 outlooks, the extra ones mostly players with no E2026 game who now rate on
 last season. Its own E2026 schedule request met one 429 during the backfill
 and retried, as designed. The error log is empty.
+
+## Trades and matchday reads (#239)
+
+Deployed `86da196` on 15 December 2026 at 22:42 UTC: CI green on `main`,
+the deploy workflow's log ends `Deployed 86da196…`, and both PM2 apps
+reloaded (`worker is online`). No migration, so PocketBase was not
+restarted. Checked on the box by more than a 200:
+- `git rev-parse` in `/var/www/eurovafliai` is `86da196`; the built server
+  chunk for `src/lib/live/queries.ts` contains the new `person_code` read.
+- The web error log's last entry stayed the 21:50 failure from before the
+  deploy; nothing new after the reload.
+- PocketBase's request log from 22:42 to 00:37: about 9,100 requests, none
+  refused. The maintainer's visits to the Trades page and League Home read
+  the moved players' points in three slices (50 + 50 + 18 ids) and the names
+  in slices, and League Home read players by person code instead of the
+  whole pool.
+
+PocketBase writes its request log a few minutes behind, so a check made
+right after a reload sees nothing yet; wait, then read.
+
+What this deploy did not settle: the matchday change saved about 20 ms of
+database time, not the larger gain estimated, and the maintainer found
+League Home no faster. Rebuilding visit timelines from PocketBase's log and
+reading Nginx's access log for the same seconds is what found the real
+costs (the season read on Stats and My Team, the double render, the
+prefetch waves) and led to the timed log above.

@@ -21,6 +21,28 @@ keeps the tables, the open debt, the next step and the current phase's
 > next merge and then quietly misleads. Live at
 > [eurovafliai.com](https://eurovafliai.com).
 
+## Page timing in the Nginx log, 17 December 2026
+
+**Ops.** The box's shared access log uses `combined`, which records no
+durations, so the speed work of 16 December could only be measured from
+PocketBase's side. The vhost now gives this site its own log with each
+request's time ([deploy check](log/deploy-checks.md#trades-and-matchday-reads-239)).
+
+| Change | Where |
+|---|---|
+| `log_format eurovafliai_timed`: `combined` plus `rt=$request_time urt=$upstream_response_time` | `deploy/nginx/eurovafliai.labrium.online.conf` |
+| This site logs to `/var/log/nginx/eurovafliai.access.log`, rotated by the box's stock nginx logrotate (`/var/log/nginx/*.log`) | same |
+
+**Not live until applied by hand.** The vhost is installed by hand (its
+header says how) and certbot owns the live file's TLS lines, so after merge
+the two additions are copied into the live file, then `nginx -t` and a
+reload. Until then `deploy.sh` warns that the vhost differs, which is the
+reminder.
+
+**Try it on the box:** after a few visits,
+`grep -v realtime /var/log/nginx/eurovafliai.access.log | grep -o '"GET [^ ]*\|rt=[0-9.]*' | paste - - | sort -t= -k2 -rn | head`
+lists the slowest requests with their times.
+
 ## Faster league pages: the matchday reads, 16 December 2026
 
 **Speed.** PocketBase's request log for 10–15 December put a typical page
