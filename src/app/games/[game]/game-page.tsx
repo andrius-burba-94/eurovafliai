@@ -9,6 +9,7 @@ import { GAME_BADGE, ScoreFigure, StatusBadge } from "@/components/broadcast";
 import { GameFeed } from "@/components/game-feed";
 import { ClubCrestMark } from "@/components/official-media";
 import { getSession } from "@/lib/auth/session";
+import { requestStartedAt } from "@/lib/request-time";
 import { clubLabel } from "@/lib/clubs/labels";
 import type { ClubStanding } from "@/lib/clubs/standings";
 import { clubColor } from "@/lib/clubs/colors";
@@ -34,6 +35,7 @@ function gameCodeOf(value: string): number | null {
  * Euroleague game. Live figures re-render as the worker publishes them.
  */
 export async function GamePage({ gameRef, leagueRef }: { gameRef: string; leagueRef: string | null }) {
+  const renderedAt = requestStartedAt();
   const session = await getSession();
   if (!session) redirect("/login?error=unauthorized");
   const gameCode = gameCodeOf(gameRef);
@@ -90,7 +92,7 @@ export async function GamePage({ gameRef, leagueRef }: { gameRef: string; league
         <h1 className="sr-only">{`${game.homeName} v ${game.awayName}`}</h1>
       </header>
 
-      <Scoreboard game={game} authToken={session.token} season={season} />
+      <Scoreboard game={game} authToken={session.token} renderedAt={renderedAt} season={season} />
 
       {game.rows.length === 0 ? (
         <Bank framed label="Box score" testId="game-box">
@@ -127,7 +129,7 @@ export async function GamePage({ gameRef, leagueRef }: { gameRef: string; league
   );
 }
 
-function Scoreboard({ game, authToken, season }: { game: GameBox; authToken: string; season: string }) {
+function Scoreboard({ game, authToken, renderedAt, season }: { game: GameBox; authToken: string; renderedAt: string; season: string }) {
   const { fixture } = game;
   const badge = GAME_BADGE[game.state];
   const clock = game.state === "live" || game.state === "stale" ? clockLabel(game.period, game.clock) : null;
@@ -236,7 +238,7 @@ function Scoreboard({ game, authToken, season }: { game: GameBox; authToken: str
         </div>
 
         <div className="flex justify-center">
-          <GameFeed authToken={authToken} season={season} gameCode={fixture.game_code} checkedAt={game.checkedAt} state={game.state} />
+          <GameFeed authToken={authToken} renderedAt={renderedAt} season={season} gameCode={fixture.game_code} checkedAt={game.checkedAt} state={game.state} />
         </div>
       </div>
     </section>

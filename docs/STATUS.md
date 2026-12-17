@@ -21,6 +21,25 @@ keeps the tables, the open debt, the next step and the current phase's
 > next merge and then quietly misleads. Live at
 > [eurovafliai.com](https://eurovafliai.com).
 
+## Live pages render once per visit, 16 December 2026
+
+**Speed.** Nginx's log of a Matchday visit on 15 December showed the page
+rendered twice about a second apart (31.6 KB, then 35 KB), and each render
+set off its own wave of about thirty link prefetches. The second render was
+the live feed's catch-up: every connect, the first included, called
+`router.refresh()` (#220), though the page had just been read
+([story](log/slice-notes.md#live-pages-render-once-per-visit)).
+
+| Change | Where |
+|---|---|
+| The first connect after a render asks PocketBase whether any of the surface's topics was written since three seconds before the render began, and refreshes only if so. Reconnects still always refresh | `connectCatchUp`, `changedSince` (`lib/pb/catch-up.ts`), `useLiveRefresh` |
+| A page fixes its render start before its reads | `requestStartedAt` (`lib/request-time.ts`) |
+| Matchday, Lineup, Recap's write-up strip and the box score pass it; the draft room and the fantasy sync status do not, and refresh on every connect as before | `LiveFeed`, `GameFeed`, `WriteupStrip` |
+
+**Try it on localhost:** `npx vitest run src/lib/pb/catch-up.test.ts`. With
+`npm run dev`, open `/l/<league>/matchday` with the browser's network panel:
+one `matchday?_rsc=` page payload, not two, once the feed says it is live.
+
 ## Faster Stats and My Team, 16 December 2026
 
 **Speed.** Both pages read every box score of the season (3,949 lines at
