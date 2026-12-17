@@ -233,3 +233,28 @@ The timed log's `rt` is the server's; a phone adds its network and
 rendering. Reading it: leave `/pb/api/realtime` out (its `rt` is how long a
 stream stayed open), and count an `_rsc=` request over about 4 KB as a
 navigation, under it as a prefetch.
+
+## League Stats stored (#248)
+
+Deployed `83460fb` on 17 December 2026 at 22:29 UTC, the first migration of
+the speed work. The deploy log reads `Migrations changed — restarting
+eurovafliai-pb to apply them`, `PocketBase healthy`, `worker is online`, then
+`Deployed 83460fb…`. One worker sweep tick failed at 22:28:59, the moment
+PocketBase restarted, as on earlier migration deploys; it did not repeat.
+
+The worker's first league stats pass, 90 seconds after start, wrote both
+leagues in season (`league stats · 2 written, 0 current`): eurovafliai-26-27
+at 65,335 bytes and hostinger-ca-hiorai at 67,367. The pass logs only when it
+writes, and the next four (22:31 to 22:34) logged nothing: the basis held
+still with no input changing, so pages can use the rows.
+
+Measured with the timed Nginx log on eurovafliai-26-27 at 22:35 UTC: Stats
+0.496 s (0.964 s on `cfc5c75`), My Team 0.758 s (0.899 s). PocketBase's log
+for the same seconds has a `league_stats` read at 22:35:03 (My Team) and
+22:35:14 (Stats) and no 1,000-row `player_game_stats` page read by a
+member. Home took 1.053 s on its first visit after the restart, which
+loads the route's code; it was 0.52–0.56 s before.
+
+The worker's error log also showed the club standings pass failing earlier
+that day (12 in a row by 19:54 UTC): the Euroleague feed answered 404 for
+`rounds/18/basicstandings`. Unrelated to this deploy; nothing new after 19:54.

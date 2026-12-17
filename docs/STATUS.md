@@ -44,6 +44,21 @@ winner's row. The basis is read before the data, so a write landing
 mid-computation leaves a row that looks older than it is: a live
 computation, never stale stats.
 
+**Measured on production** (server time, `rt=` in the timed Nginx log,
+eurovafliai-26-27; before on `cfc5c75` at 21:52 UTC, after on `83460fb` at
+22:35 UTC, 17 December 2026;
+[deploy check](log/deploy-checks.md#league-stats-stored-248)):
+
+| Page | Before | After |
+|---|---|---|
+| Stats | 0.96 s | 0.50 s |
+| My Team | 0.90 s | 0.76 s |
+
+PocketBase's log confirms both visits read their `league_stats` row and made
+no whole-season box-score read. My Team gains less because the stats are one
+of several reads it waits for (roster, deals, panel, the live round). The
+Hostinger league's row is stored and current but had no visit to measure.
+
 **Try it on localhost:** `npx vitest run src/lib/stats/league-stats-store.test.ts`.
 With `npm run dev` and `npm run worker:dev`, open `/l/<league>/stats` a minute
 after the worker starts: the worker logs `league stats · 1 written`, and the
