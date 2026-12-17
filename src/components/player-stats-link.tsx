@@ -42,7 +42,7 @@ export function PlayerStatsLink({
   }
 
   return <>
-    <Link ref={link} href={profileHref} onClick={show} className={className} aria-label={ariaLabel}>{children}</Link>
+    <Link prefetch={false} ref={link} href={profileHref} onClick={show} className={className} aria-label={ariaLabel}>{children}</Link>
     {open ? <PlayerStatsModal id={id} name={name} profileHref={profileHref} onClose={() => { setOpen(false); link.current?.focus(); }} /> : null}
   </>;
 }

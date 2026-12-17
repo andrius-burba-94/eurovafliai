@@ -194,6 +194,7 @@ function TickerChip({ game, href, current }: { game: TickerGame; href: string; c
     : `${home} against ${away}, tip-off ${status}`;
   return (
     <Link
+      prefetch={false}
       href={href}
       aria-label={`${spoken}. Box score`}
       aria-current={current ? "page" : undefined}
