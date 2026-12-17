@@ -2906,3 +2906,33 @@ temporary route that rendered each loading page; the screenshot tool
 restarts CSS animations, so the captures were taken with animation off,
 which is also exactly what a reduced-motion reader sees. Impeccable's
 detector found nothing in the new code.
+
+## Stats and My Team compute faster
+
+The first measurement with the timed Nginx log showed most league pages at
+0.3 to 0.6 s on the server, and Stats and My Team at 2.6 to 3.6 s. Their
+PocketBase timelines answered why: every read was done by about 0.5 s, then
+nothing reached the database for two to three seconds, then the shell read
+the league. That gap is Next computing, and both pages run `leagueStats`.
+
+On a synthetic league built to production's size (10 teams of 13 in the
+5-5-3 template, 17 rounds, 4,420 lines, 130 picks), `leagueStats` took about
+a second on the development machine and a CPU profile put 78% of it in
+`optimizeLineup` and its sorting and `signature` helpers. Hindsight asks for
+the best lineup of every team in every round: 170 optimizations, each
+walking every legal five (about a thousand for a 13-man squad) and sorting
+the squad three times per candidate.
+
+A candidate's score is a function of values alone: twice the starters,
+twice the best of them, twice the best of the rest, then the next `bench`
+values once. Which of two equal players is captain changes the roles, not
+the score. So the score is computed first, and a candidate below the best
+so far, which can never win, skips the sorting. A candidate that can tie or
+win goes through the old code unchanged, and `best` advances through the
+same sequence as before, so the answer, ties included, cannot move. The
+previous optimizer is kept verbatim in a test as the reference and compared
+on 1,000 random squads built to produce ties and on 200 real-shaped ones.
+
+On the same benchmark `leagueStats` fell from 1,008 to 192 ms. The lineup
+page's suggested lineup runs the same function in the browser and gets the
+same gain.
