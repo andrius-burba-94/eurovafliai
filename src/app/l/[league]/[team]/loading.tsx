@@ -1,5 +1,11 @@
-import { LoadingSheet } from "@/components/board";
+import { BoneHeader, BoneRows, BoneStrip, LoadingPage } from "@/components/board";
 
 export default function Loading() {
-  return <LoadingSheet label="Loading the roster…" />;
+  return (
+    <LoadingPage label="Loading the roster…">
+      <BoneHeader crest="round" />
+      <BoneStrip cells={8} />
+      <BoneRows rows={13} lead="patch" />
+    </LoadingPage>
+  );
 }

@@ -818,6 +818,49 @@ body {
   }
 }
 
+/* A place a loading page has not read yet (`LoadingPage`'s bones): a faint
+ * tint of ink, so it shows the same on the ground and on a panel in either
+ * theme, breathing slowly so a long read looks alive rather than stuck.
+ * The one motion here that is not an event, and still held for reduced motion. */
+@keyframes bone-breathes {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.6;
+  }
+}
+
+@utility bone {
+  display: block;
+  background-color: color-mix(in oklab, var(--color-ink) 15%, transparent);
+  border-radius: var(--radius-block);
+  animation: bone-breathes 1.4s ease-in-out infinite alternate;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* A loading page appears only once the wait is long enough to notice: a
+ * navigation that answers inside 150ms shows no bones at all. */
+@keyframes loading-arrives {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@utility loading-in {
+  animation: loading-arrives 200ms var(--ease-broadcast) 150ms both;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
 @utility card-lands {
   animation: card-lands 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 

@@ -1,5 +1,10 @@
-import { LoadingSheet } from "@/components/board";
+import { BoneHeader, BoneRows, LoadingPage } from "@/components/board";
 
 export default function Loading() {
-  return <LoadingSheet label="Loading the sync…" />;
+  return (
+    <LoadingPage label="Loading the sync…" measure="column">
+      <BoneHeader action />
+      <BoneRows rows={5} titled={false} />
+    </LoadingPage>
+  );
 }

@@ -1,5 +1,12 @@
-import { LoadingSheet } from "@/components/board";
+import { BoneFigure, BoneHeader, BoneRows, BoneTiles, LoadingPage } from "@/components/board";
 
 export default function Loading() {
-  return <LoadingSheet label="Loading the league…" />;
+  return (
+    <LoadingPage label="Loading the league…">
+      <BoneHeader />
+      <BoneFigure beside={2} />
+      <BoneTiles count={3} />
+      <BoneRows rows={8} lead="rank" />
+    </LoadingPage>
+  );
 }
